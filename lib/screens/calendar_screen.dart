@@ -13,11 +13,13 @@ import 'package:paike_assistant/widgets/common.dart';
 class CalendarScreen extends ConsumerWidget {
   const CalendarScreen({super.key});
 
-  Future<void> _deleteLesson(BuildContext context, WidgetRef ref, Lesson lesson) async {
+  Future<void> _deleteLesson(
+      BuildContext context, WidgetRef ref, Lesson lesson) async {
     final ok = await showConfirm(
       context,
       title: '删除课程',
-      message: '确定删除 ${lesson.date} ${lesson.startTime} 的「${lesson.name}」吗？\n如需保留统计记录，请在课程详情中选择「整节取消」。',
+      message:
+          '确定删除 ${lesson.date} ${lesson.startTime} 的「${lesson.name}」吗？\n如需保留统计记录，请在课程详情中选择「整节取消」。',
       confirmText: '删除',
       danger: true,
     );
@@ -28,7 +30,8 @@ class CalendarScreen extends ConsumerWidget {
     showToast(context, '已删除课程');
   }
 
-  void _openFilter(BuildContext context, WidgetRef ref, List<CourseTemplate> templates) {
+  void _openFilter(
+      BuildContext context, WidgetRef ref, List<CourseTemplate> templates) {
     showAppBottomSheet(
       context,
       title: '筛选课程',
@@ -67,7 +70,8 @@ class CalendarScreen extends ConsumerWidget {
                       text: '清空筛选',
                       style: AppButtonStyle.ghost,
                       onPressed: () {
-                        ref.read(courseFilterProvider.notifier).state = <String>[];
+                        ref.read(courseFilterProvider.notifier).state =
+                            <String>[];
                         Navigator.pop(ctx);
                       },
                     ),
@@ -104,12 +108,19 @@ class CalendarScreen extends ConsumerWidget {
     final lessons = lessonsAsync.value ?? const <Lesson>[];
     final visibleLessons = filterIds.isEmpty
         ? lessons
-        : lessons.where((l) => l.templateId != null && filterIds.contains(l.templateId)).toList();
+        : lessons
+            .where(
+                (l) => l.templateId != null && filterIds.contains(l.templateId))
+            .toList();
 
     return Scaffold(
       appBar: AppNavBar(
         title: '排课日历',
         actions: [
+          TextButton(
+            onPressed: () => context.go('/calendar/add'),
+            child: const Text('＋ 添加', style: TextStyle(fontSize: 13)),
+          ),
           TextButton.icon(
             onPressed: () => context.go('/stats'),
             icon: const Icon(Icons.bar_chart, size: 17),
@@ -129,18 +140,21 @@ class CalendarScreen extends ConsumerWidget {
                     IconButton(
                       icon: const Icon(Icons.chevron_left, size: 22),
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => ref.read(selectedMonthProvider.notifier).state =
-                          DateUtilsX.addMonths(month, -1),
+                      onPressed: () => ref
+                          .read(selectedMonthProvider.notifier)
+                          .state = DateUtilsX.addMonths(month, -1),
                     ),
                     Text(
                       DateUtilsX.monthLabel(month),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w800),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right, size: 22),
                       visualDensity: VisualDensity.compact,
-                      onPressed: () => ref.read(selectedMonthProvider.notifier).state =
-                          DateUtilsX.addMonths(month, 1),
+                      onPressed: () => ref
+                          .read(selectedMonthProvider.notifier)
+                          .state = DateUtilsX.addMonths(month, 1),
                     ),
                   ],
                 ),
@@ -177,9 +191,8 @@ class CalendarScreen extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: AppButton(
-                    text: filterIds.isEmpty
-                        ? '筛选课程'
-                        : '筛选(${filterIds.length})',
+                    text:
+                        filterIds.isEmpty ? '筛选课程' : '筛选(${filterIds.length})',
                     icon: Icons.filter_list,
                     style: AppButtonStyle.ghost,
                     height: 36,
@@ -202,7 +215,8 @@ class CalendarScreen extends ConsumerWidget {
                 filterTemplateIds: filterIds,
                 onDayTap: (day) =>
                     context.go('/calendar/day?date=${DateUtilsX.dateKey(day)}'),
-                onLessonLongPress: (lesson) => _deleteLesson(context, ref, lesson),
+                onLessonLongPress: (lesson) =>
+                    _deleteLesson(context, ref, lesson),
               ),
             const SizedBox(height: 12),
             Wrap(
@@ -221,7 +235,9 @@ class CalendarScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
-                    Text(t.name, style: const TextStyle(fontSize: 11.5, color: AppColors.sub)),
+                    Text(t.name,
+                        style: const TextStyle(
+                            fontSize: 11.5, color: AppColors.sub)),
                   ],
                 );
               }).toList(),

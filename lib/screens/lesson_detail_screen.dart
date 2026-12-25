@@ -37,7 +37,8 @@ class LessonDetailScreen extends ConsumerWidget {
               showToast(context, '已删除整节课');
               context.go('/calendar');
             },
-            child: const Text('删除', style: TextStyle(fontSize: 13, color: AppColors.red)),
+            child: const Text('删除',
+                style: TextStyle(fontSize: 13, color: AppColors.red)),
           ),
         ],
       ),
@@ -68,6 +69,7 @@ class LessonDetailForm extends ConsumerStatefulWidget {
 class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _locationCtrl;
+  late String _dateKey;
   late String _start;
   late String _end;
   late List<String> _studentIds;
@@ -80,6 +82,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
     final l = widget.lesson;
     _nameCtrl = TextEditingController(text: l.name);
     _locationCtrl = TextEditingController(text: l.location);
+    _dateKey = l.date;
     _start = l.startTime;
     _end = l.endTime;
     _studentIds = List<String>.from(l.studentIds);
@@ -105,6 +108,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
     }
     setState(() => _saving = true);
     final updated = widget.lesson.copyWith(
+      date: _dateKey,
       name: _nameCtrl.text.trim(),
       startTime: _start,
       endTime: _end,
@@ -114,6 +118,8 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
     );
     await ref.read(repositoryProvider).saveLesson(updated);
     if (!mounted) return;
+    ref.read(selectedMonthProvider.notifier).state =
+        DateUtilsX.monthOf(DateUtilsX.parseDate(updated.date));
     refreshLesson(ref, updated.id);
     showToast(context, '已保存课程修改');
     context.go('/calendar/day?date=${updated.date}');
@@ -145,7 +151,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
     final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
     final studentMap = {for (final s in students) s.id: s.name};
     final duration = DateUtilsX.durationMinutes(_start, _end);
-    final date = DateUtilsX.parseDate(widget.lesson.date);
+    final date = DateUtilsX.parseDate(_dateKey);
 
     return SafeArea(
       child: ListView(
@@ -158,7 +164,8 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.lesson.name,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text(
                   '${DateUtilsX.monthLabel(date)}${date.day}日 · 周${DateUtilsX.weekdayLabel(date.weekday)}',
@@ -172,6 +179,12 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                DateField(
+                  label: '上课日期',
+                  value: date,
+                  onChanged: (d) =>
+                      setState(() => _dateKey = DateUtilsX.dateKey(d)),
+                ),
                 AppInput(label: '课程名称', controller: _nameCtrl, required: true),
                 Row(
                   children: [
@@ -198,7 +211,8 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
                       ? '上课时长 $duration 分钟 · 由开始/结束时间自动计算'
                       : '结束时间需晚于开始时间',
                   fill: AppColors.primaryLight,
-                  foreground: duration > 0 ? AppColors.primaryDark : AppColors.red,
+                  foreground:
+                      duration > 0 ? AppColors.primaryDark : AppColors.red,
                 ),
                 AppInput(label: '上课地点', controller: _locationCtrl),
                 const FieldLabel('本节课学生'),
@@ -222,29 +236,34 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
               ],
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  text: _status == LessonStatus.cancelled ? '恢复上课' : '整节取消',
-                  style: _status == LessonStatus.cancelled
-                      ? AppButtonStyle.primary
-                      : AppButtonStyle.outline,
-                  onPressed: () => setState(() => _status = _status == LessonStatus.cancelled
-                      ? LessonStatus.normal
-                      : LessonStatus.cancelled),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  text: _saving ? '保存中…' : '保存',
-                  onPressed: _saving ? null : _save,
-                ),
-              ),
-            ],
+          AppButton(
+            text: _saving ? '保存中…' : '保存',
+            block: true,
+            onPressed: _saving ? null : _save,
           ),
-          const NoteCard('「整节取消」置为灰色状态并保留记录用于统计；「删除」将彻底移除该排课。'),
+          const SizedBox(height: 10),
+          SectionCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Material(
+              color: Colors.transparent,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _status == LessonStatus.cancelled,
+                onChanged: (v) => setState(() =>
+                    _status = v ? LessonStatus.cancelled : LessonStatus.normal),
+                title: const Text('整节取消',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  _status == LessonStatus.cancelled
+                      ? '已标记为取消，点击「保存」后生效'
+                      : '开启后课程置灰并显示「已取消」标签，记录仍保留用于统计',
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.sub),
+                ),
+              ),
+            ),
+          ),
+          const NoteCard('「整节取消」开关需点击「保存」后生效；「删除」将彻底移除该排课。'),
         ],
       ),
     );

@@ -5,7 +5,7 @@ class AppSettings {
   final bool cloudBackupEnabled;
 
   const AppSettings({
-    this.teacherName = '王老师',
+    this.teacherName = '小飞侠',
     this.orgName = '阳光艺术中心 · 授课老师',
     this.reminderMinutes = 15,
     this.cloudBackupEnabled = false,
@@ -19,7 +19,7 @@ class AppSettings {
       };
 
   factory AppSettings.fromMap(Map<String, Object?> m) => AppSettings(
-        teacherName: (m['teacher_name'] as String?) ?? '王老师',
+        teacherName: (m['teacher_name'] as String?) ?? '小飞侠',
         orgName: (m['org_name'] as String?) ?? '阳光艺术中心 · 授课老师',
         reminderMinutes: (m['reminder_minutes'] as int?) ?? 15,
         cloudBackupEnabled: (m['cloud_backup_enabled'] as bool?) ?? false,

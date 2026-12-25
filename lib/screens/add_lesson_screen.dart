@@ -25,6 +25,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _locationCtrl;
+  late String _dateKey;
   String _start = '14:00';
   String _end = '15:00';
   String _color = AppColors.hexOf(AppColors.primary);
@@ -35,6 +36,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
     super.initState();
     _nameCtrl = TextEditingController();
     _locationCtrl = TextEditingController();
+    _dateKey = widget.dateKey ?? DateUtilsX.dateKey(DateTime.now());
   }
 
   @override
@@ -69,7 +71,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
       return;
     }
     setState(() => _saving = true);
-    final key = widget.dateKey ?? DateUtilsX.dateKey(DateTime.now());
+    final key = _dateKey;
     final lesson = Lesson.create(
       date: key,
       templateId: _template?.id,
@@ -84,6 +86,8 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
     await ref.read(repositoryProvider).saveLesson(lesson);
     if (!mounted) return;
     refreshData(ref);
+    ref.read(selectedMonthProvider.notifier).state =
+        DateUtilsX.monthOf(DateUtilsX.parseDate(key));
     showToast(context, '排课已保存');
     context.go('/calendar/day?date=$key');
   }
@@ -111,15 +115,19 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final templates = ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
+    final templates =
+        ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
     final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
     final studentMap = {for (final s in students) s.id: s.name};
+    final selectedDate = DateUtilsX.parseDate(_dateKey);
+    final selectedDateLabel =
+        '${DateUtilsX.monthLabel(selectedDate)}${selectedDate.day}日 周${DateUtilsX.weekdayLabel(selectedDate.weekday)}';
 
     if (!_formMode) {
       return Scaffold(
         appBar: AppNavBar(
           title: '添加课程 · 选模板',
-          onBack: () => context.go('/calendar/day?date=${widget.dateKey}'),
+          onBack: () => context.go('/calendar/day?date=$_dateKey'),
           actions: [
             TextButton(
               onPressed: () => _enterForm(null),
@@ -131,7 +139,17 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
             children: [
-              const NoteCard('选择模板后自动带入默认学生、开始/结束时间与地点，均可在本节实例中覆盖。'),
+              SectionCard(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
+                child: DateField(
+                  label: '上课日期',
+                  value: selectedDate,
+                  onChanged: (d) =>
+                      setState(() => _dateKey = DateUtilsX.dateKey(d)),
+                ),
+              ),
+              NoteCard(
+                  '已选 $selectedDateLabel，可点击上方「上课日期」单独选择任意一天；选定模板后还可继续调整时间、地点与默认学生。'),
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Column(
@@ -141,10 +159,12 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                           return InkWell(
                             onTap: () => _enterForm(t),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
                               decoration: const BoxDecoration(
                                 color: Colors.white,
-                                border: Border(bottom: BorderSide(color: AppColors.line)),
+                                border: Border(
+                                    bottom: BorderSide(color: AppColors.line)),
                               ),
                               child: Row(
                                 children: [
@@ -159,21 +179,27 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                                   ),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(t.name,
                                             style: const TextStyle(
-                                                fontSize: 14, fontWeight: FontWeight.w600)),
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 2),
                                         Text(
                                           '${t.weekdaysText} · ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
-                                          style: const TextStyle(fontSize: 12, color: AppColors.sub),
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.sub),
                                         ),
                                       ],
                                     ),
                                   ),
                                   const Text('选用 ›',
-                                      style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.primary)),
                                 ],
                               ),
                             ),
@@ -202,7 +228,14 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppInput(label: '课程名称', controller: _nameCtrl, required: true),
+                  DateField(
+                    label: '上课日期',
+                    value: selectedDate,
+                    onChanged: (d) =>
+                        setState(() => _dateKey = DateUtilsX.dateKey(d)),
+                  ),
+                  AppInput(
+                      label: '课程名称', controller: _nameCtrl, required: true),
                   Row(
                     children: [
                       Expanded(
@@ -225,7 +258,8 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(8),
@@ -236,7 +270,9 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                           : '结束时间需晚于开始时间',
                       style: TextStyle(
                         fontSize: 12,
-                        color: duration > 0 ? AppColors.primaryDark : AppColors.red,
+                        color: duration > 0
+                            ? AppColors.primaryDark
+                            : AppColors.red,
                       ),
                     ),
                   ),

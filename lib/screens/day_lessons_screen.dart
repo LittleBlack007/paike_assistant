@@ -13,11 +13,26 @@ class DayLessonsScreen extends ConsumerWidget {
 
   const DayLessonsScreen({super.key, this.dateKey});
 
+  Future<void> _pickDate(BuildContext context, DateTime current) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+      helpText: '选择日期',
+    );
+    if (picked != null && context.mounted) {
+      context.go('/calendar/day?date=${DateUtilsX.dateKey(picked)}');
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = dateKey ?? DateUtilsX.dateKey(DateTime.now());
     final date = DateUtilsX.parseDate(key);
-    final lessons = ref.watch(lessonsProvider(DateUtilsX.monthKey(date))).value ?? const <Lesson>[];
+    final lessons =
+        ref.watch(lessonsProvider(DateUtilsX.monthKey(date))).value ??
+            const <Lesson>[];
     final studentsAsync = ref.watch(allStudentsProvider);
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
@@ -44,6 +59,12 @@ class DayLessonsScreen extends ConsumerWidget {
       appBar: AppNavBar(
         title: '${DateUtilsX.dayLabel(date)} 课表',
         onBack: () => context.go('/calendar'),
+        actions: [
+          TextButton(
+            onPressed: () => _pickDate(context, date),
+            child: const Text('选日期', style: TextStyle(fontSize: 13)),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
@@ -58,7 +79,8 @@ class DayLessonsScreen extends ConsumerWidget {
                         .map((l) => LessonTile(
                               lesson: l,
                               studentNames: studentNames,
-                              onTap: () => context.go('/calendar/lesson/${l.id}'),
+                              onTap: () =>
+                                  context.go('/calendar/lesson/${l.id}'),
                               onLongPress: () => delete(l),
                             ))
                         .toList(),

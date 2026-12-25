@@ -28,16 +28,17 @@ class AppRepository {
     for (final t in templates) {
       await saveTemplate(t);
     }
-    final base = DateUtilsX.monthOf(DateTime.now());
-    for (final offset in const [-1, 0]) {
-      final month = DateUtilsX.addMonths(base, offset);
-      final preview = ScheduleService.generateBatchLessons(
-        month: month,
-        templates: templates,
-        existing: const [],
-      );
-      await saveLessons(preview.lessons);
-    }
+    final sample = templates.first;
+    await saveLesson(Lesson.create(
+      date: DateUtilsX.dateKey(DateTime.now()),
+      templateId: sample.id,
+      name: sample.name,
+      startTime: sample.startTime,
+      endTime: sample.endTime,
+      location: sample.location,
+      color: sample.color,
+      studentIds: sample.defaultStudentIds,
+    ));
   }
 
   // ---------- Students ----------

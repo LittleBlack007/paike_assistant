@@ -15,7 +15,8 @@ class TemplateFormScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final templates = ref.watch(allTemplatesProvider).value ?? const <CourseTemplate>[];
+    final templates =
+        ref.watch(allTemplatesProvider).value ?? const <CourseTemplate>[];
     CourseTemplate? template;
     for (final t in templates) {
       if (t.id == templateId) {
@@ -148,7 +149,8 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'with_month'),
             child: const Text('并移除本月课程',
-                style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    color: AppColors.red, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -173,130 +175,164 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
   Widget build(BuildContext context) {
     final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
     final duration = DateUtilsX.durationMinutes(_start, _end);
+    final editing = widget.template != null;
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+      child: Column(
         children: [
-          SectionCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               children: [
-                AppInput(label: '课程名称', controller: _nameCtrl, required: true),
-                const FieldLabel('星期几（可多选）', required: true),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: List.generate(7, (i) {
-                    final w = i + 1;
-                    return ChipToggle(
-                      label: '周${DateUtilsX.weekNames[w]}',
-                      selected: _weekdays.contains(w),
-                      onTap: () => setState(
-                        () => _weekdays.contains(w) ? _weekdays.remove(w) : _weekdays.add(w),
-                      ),
-                    );
-                  }),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TimeField(
-                        label: '开始时间',
-                        value: _start,
-                        onChanged: (v) => setState(() => _start = v),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TimeField(
-                        label: '结束时间',
-                        value: _end,
-                        onChanged: (v) => setState(() => _end = v),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                NoteCard(
-                  duration > 0
-                      ? '⏱ 上课时长：$duration 分钟（由开始/结束时间自动计算）'
-                      : '结束时间需晚于开始时间',
-                  fill: AppColors.primaryLight,
-                  foreground: duration > 0 ? AppColors.primaryDark : AppColors.red,
-                ),
-                AppInput(label: '上课地点', controller: _locationCtrl),
-                const FieldLabel('默认学生（预选）'),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: students
-                      .where((s) => !s.isDeleted)
-                      .map((s) => ChipToggle(
-                            label: s.name,
-                            selected: _studentIds.contains(s.id),
+                SectionCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppInput(
+                          label: '课程名称', controller: _nameCtrl, required: true),
+                      const FieldLabel('星期几（可多选）', required: true),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: List.generate(7, (i) {
+                          final w = i + 1;
+                          return ChipToggle(
+                            label: '周${DateUtilsX.weekNames[w]}',
+                            selected: _weekdays.contains(w),
                             onTap: () => setState(
-                              () => _studentIds.contains(s.id)
-                                  ? _studentIds.remove(s.id)
-                                  : _studentIds.add(s.id),
+                              () => _weekdays.contains(w)
+                                  ? _weekdays.remove(w)
+                                  : _weekdays.add(w),
                             ),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 14),
-                const FieldLabel('日历色块颜色'),
-                Row(
-                  children: AppColors.palette.map((c) {
-                    final hex = AppColors.hexOf(c);
-                    final active = _color.toUpperCase() == hex;
-                    return GestureDetector(
-                      onTap: () => setState(() => _color = hex),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        margin: const EdgeInsets.only(right: 10),
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: active
-                              ? Border.all(color: AppColors.ink, width: 2)
-                              : null,
-                        ),
+                          );
+                        }),
                       ),
-                    );
-                  }).toList(),
-                ),
-                if (widget.template != null) ...[
-                  const SizedBox(height: 14),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _syncThisMonth,
-                    onChanged: (v) => setState(() => _syncThisMonth = v ?? false),
-                    title: const Text('同步更新本月排课',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    subtitle: const Text('按新模板信息更新本月已生成的课程实例',
-                        style: TextStyle(fontSize: 11.5, color: AppColors.sub)),
-                    controlAffinity: ListTileControlAffinity.leading,
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TimeField(
+                              label: '开始时间',
+                              value: _start,
+                              onChanged: (v) => setState(() => _start = v),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TimeField(
+                              label: '结束时间',
+                              value: _end,
+                              onChanged: (v) => setState(() => _end = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      NoteCard(
+                        duration > 0
+                            ? '⏱ 上课时长：$duration 分钟（由开始/结束时间自动计算）'
+                            : '结束时间需晚于开始时间',
+                        fill: AppColors.primaryLight,
+                        foreground: duration > 0
+                            ? AppColors.primaryDark
+                            : AppColors.red,
+                      ),
+                      AppInput(label: '上课地点', controller: _locationCtrl),
+                      const FieldLabel('默认学生（预选）'),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: students
+                            .where((s) => !s.isDeleted)
+                            .map((s) => ChipToggle(
+                                  label: s.name,
+                                  selected: _studentIds.contains(s.id),
+                                  onTap: () => setState(
+                                    () => _studentIds.contains(s.id)
+                                        ? _studentIds.remove(s.id)
+                                        : _studentIds.add(s.id),
+                                  ),
+                                ))
+                            .toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      const FieldLabel('日历色块颜色'),
+                      Row(
+                        children: AppColors.palette.map((c) {
+                          final hex = AppColors.hexOf(c);
+                          final active = _color.toUpperCase() == hex;
+                          return GestureDetector(
+                            onTap: () => setState(() => _color = hex),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              margin: const EdgeInsets.only(right: 10),
+                              decoration: BoxDecoration(
+                                color: c,
+                                shape: BoxShape.circle,
+                                border: active
+                                    ? Border.all(color: AppColors.ink, width: 2)
+                                    : null,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      if (editing) ...[
+                        const SizedBox(height: 14),
+                        Material(
+                          color: Colors.transparent,
+                          child: CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _syncThisMonth,
+                            onChanged: (v) =>
+                                setState(() => _syncThisMonth = v ?? false),
+                            title: const Text('同步更新本月排课',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w600)),
+                            subtitle: const Text('按新模板信息更新本月已生成的课程实例',
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppColors.sub)),
+                            controlAffinity: ListTileControlAffinity.leading,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
-          AppButton(
-            text: _saving ? '保存中…' : '保存',
-            block: true,
-            onPressed: _saving ? null : _save,
-          ),
-          const SizedBox(height: 10),
-          if (widget.template != null)
-            AppButton(
-              text: '删除模板',
-              style: AppButtonStyle.danger,
-              block: true,
-              onPressed: _delete,
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.line)),
             ),
+            child: Row(
+              children: [
+                if (editing) ...[
+                  Expanded(
+                    child: AppButton(
+                      text: '删除模板',
+                      style: AppButtonStyle.danger,
+                      block: true,
+                      onPressed: _saving ? null : _delete,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: AppButton(
+                    text: _saving ? '保存中…' : '保存',
+                    block: true,
+                    onPressed: _saving ? null : _save,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

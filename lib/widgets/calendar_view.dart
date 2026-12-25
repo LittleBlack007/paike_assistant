@@ -26,7 +26,10 @@ class CalendarView extends StatelessWidget {
     final byDate = <String, List<Lesson>>{};
     for (final l in lessons) {
       if (filterTemplateIds.isNotEmpty) {
-        if (l.templateId == null || !filterTemplateIds.contains(l.templateId!)) continue;
+        if (l.templateId == null ||
+            !filterTemplateIds.contains(l.templateId!)) {
+          continue;
+        }
       }
       byDate.putIfAbsent(l.date, () => []).add(l);
     }
@@ -43,14 +46,17 @@ class CalendarView extends StatelessWidget {
       child: Column(
         children: [
           Row(
-            children: List.generate(7, (i) => Expanded(
-              child: Center(
-                child: Text(
-                  '周${DateUtilsX.weekNames[i + 1]}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.sub),
-                ),
-              ),
-            )),
+            children: List.generate(
+                7,
+                (i) => Expanded(
+                      child: Center(
+                        child: Text(
+                          '周${DateUtilsX.weekNames[i + 1]}',
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.sub),
+                        ),
+                      ),
+                    )),
           ),
           const SizedBox(height: 4),
           GridView.builder(
@@ -61,13 +67,14 @@ class CalendarView extends StatelessWidget {
               crossAxisCount: 7,
               mainAxisSpacing: 4,
               crossAxisSpacing: 4,
-              childAspectRatio: 0.38,
+              childAspectRatio: 0.36,
             ),
             itemBuilder: (context, index) {
               final day = days[index];
               final inMonth = DateUtilsX.monthKey(day) == monthKey;
               final isToday = DateUtilsX.sameDay(day, today);
-              final dayLessons = byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
+              final dayLessons =
+                  byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
               final maxShow = dayLessons.length > 2 ? 2 : dayLessons.length;
 
               return Opacity(
@@ -93,7 +100,8 @@ class CalendarView extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: isToday ? AppColors.primary : AppColors.ink,
+                              color:
+                                  isToday ? AppColors.primary : AppColors.ink,
                             ),
                           ),
                         ),
@@ -107,7 +115,8 @@ class CalendarView extends StatelessWidget {
                             padding: const EdgeInsets.only(left: 2, top: 1),
                             child: Text(
                               '+${dayLessons.length - 2}',
-                              style: const TextStyle(fontSize: 9, color: AppColors.sub),
+                              style: const TextStyle(
+                                  fontSize: 9, color: AppColors.sub),
                             ),
                           ),
                       ],
@@ -123,20 +132,22 @@ class CalendarView extends StatelessWidget {
   }
 
   Widget _buildLessonChip(DateTime day, Lesson lesson) {
-    final color = lesson.isCancelled ? AppColors.grey : AppColors.fromHex(lesson.color);
-    final students = lesson.studentIds
-        .map((id) => studentNames[id] ?? '已移除学生')
-        .join('、');
+    final cancelled = lesson.isCancelled;
+    final color = cancelled ? AppColors.grey : AppColors.fromHex(lesson.color);
+    final students =
+        lesson.studentIds.map((id) => studentNames[id] ?? '已移除学生').join('、');
 
     return InkWell(
       onTap: () => onDayTap(day),
       onLongPress: () => onLessonLongPress(lesson),
       child: Container(
-        height: 32,
+        height: cancelled ? 42 : 36,
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: lesson.isCancelled ? 0.07 : 0.14),
+          color: cancelled
+              ? const Color(0xFFEDEFF3)
+              : color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(4),
           border: Border(left: BorderSide(color: color, width: 2)),
         ),
@@ -146,25 +157,49 @@ class CalendarView extends StatelessWidget {
           children: [
             Text(
               lesson.name,
-              maxLines: 1,
+              maxLines: cancelled ? 1 : 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 8,
-                height: 1.15,
+                height: 1.0,
                 fontWeight: FontWeight.w700,
-                color: lesson.isCancelled ? AppColors.sub : AppColors.ink,
-                decoration: lesson.isCancelled ? TextDecoration.lineThrough : null,
+                color: cancelled ? AppColors.sub : AppColors.ink,
+                decoration: cancelled ? TextDecoration.lineThrough : null,
               ),
             ),
+            if (cancelled)
+              Padding(
+                padding: const EdgeInsets.only(top: 1.5),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDDE1E8),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: const Text(
+                    '已取消',
+                    style: TextStyle(
+                      fontSize: 7,
+                      height: 1.0,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.sub,
+                    ),
+                  ),
+                ),
+              ),
             if (students.isNotEmpty)
-              Text(
-                students,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 7.5,
-                  height: 1.15,
-                  color: AppColors.sub,
+              Padding(
+                padding: EdgeInsets.only(top: cancelled ? 1 : 0),
+                child: Text(
+                  students,
+                  maxLines: cancelled ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 7.5,
+                    height: 1.05,
+                    color: AppColors.sub,
+                  ),
                 ),
               ),
           ],

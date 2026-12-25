@@ -79,13 +79,15 @@ class AppButton extends StatelessWidget {
         icon: Icon(icon ?? Icons.check, size: 16),
         label: Text(
           text,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: foreground),
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w600, color: foreground),
         ),
         style: TextButton.styleFrom(
           foregroundColor: foreground,
           backgroundColor: background,
           side: side,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           padding: const EdgeInsets.symmetric(horizontal: 14),
         ),
       ),
@@ -118,7 +120,9 @@ class SectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: rounded ? BorderRadius.circular(12) : BorderRadius.zero,
-        border: leftBorder == null ? null : Border(left: BorderSide(color: leftBorder!, width: 4)),
+        border: leftBorder == null
+            ? null
+            : Border(left: BorderSide(color: leftBorder!, width: 4)),
       ),
       child: child,
     );
@@ -140,7 +144,9 @@ class FieldLabel extends StatelessWidget {
           text: text,
           style: const TextStyle(fontSize: 12.5, color: AppColors.sub),
           children: required
-              ? const [TextSpan(text: ' *', style: TextStyle(color: AppColors.red))]
+              ? const [
+                  TextSpan(text: ' *', style: TextStyle(color: AppColors.red))
+                ]
               : null,
         ),
       ),
@@ -230,12 +236,178 @@ class TimeField extends StatelessWidget {
               children: [
                 const Icon(Icons.schedule, size: 16, color: AppColors.primary),
                 const SizedBox(width: 8),
-                Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(value,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class DateField extends StatelessWidget {
+  final String label;
+  final DateTime value;
+  final ValueChanged<DateTime> onChanged;
+
+  const DateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: value,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+      helpText: '选择$label',
+    );
+    if (picked != null && context.mounted) {
+      onChanged(picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FieldLabel(label, required: true),
+          InkWell(
+            onTap: () => _pick(context),
+            borderRadius: BorderRadius.circular(10),
+            child: InputDecorator(
+              decoration: const InputDecoration(),
+              child: Row(
+                children: [
+                  const Icon(Icons.event, size: 16, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${value.year}年${value.month}月${value.day}日 周${DateUtilsX.weekdayLabel(value.weekday)}',
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SwipeDeleteRow extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onDelete;
+
+  const SwipeDeleteRow({
+    super.key,
+    required this.child,
+    required this.onDelete,
+  });
+
+  @override
+  State<SwipeDeleteRow> createState() => _SwipeDeleteRowState();
+}
+
+class _SwipeDeleteRowState extends State<SwipeDeleteRow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _animateTo(double target) {
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double actionWidth) {
+    if (actionWidth <= 0) return;
+    final delta = -(details.primaryDelta ?? 0) / actionWidth;
+    _controller.value = (_controller.value + delta).clamp(0.0, 1.0);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -300) {
+      _animateTo(1);
+    } else if (velocity > 300) {
+      _animateTo(0);
+    } else {
+      _animateTo(_controller.value > 0.5 ? 1 : 0);
+    }
+  }
+
+  Widget _trashAction() {
+    return Material(
+      color: AppColors.red,
+      child: InkWell(
+        onTap: widget.onDelete,
+        child: const Center(
+          child: Icon(Icons.delete_outline, color: Colors.white, size: 22),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final actionWidth = constraints.maxWidth / 5;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: actionWidth,
+                  height: double.infinity,
+                  child: _trashAction(),
+                ),
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final open = _controller.value > 0.01;
+                return Transform.translate(
+                  offset: Offset(-_controller.value * actionWidth, 0),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: open ? () => _animateTo(0) : null,
+                    onHorizontalDragStart: (_) => _controller.stop(),
+                    onHorizontalDragUpdate: (d) =>
+                        _onDragUpdate(d, actionWidth),
+                    onHorizontalDragEnd: _onDragEnd,
+                    child: IgnorePointer(ignoring: open, child: child),
+                  ),
+                );
+              },
+              child: Material(color: Colors.white, child: widget.child),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -283,7 +455,8 @@ class NoteCard extends StatelessWidget {
   final Color fill;
   final Color foreground;
 
-  const NoteCard(this.text, {super.key, this.fill = Colors.white, this.foreground = AppColors.sub});
+  const NoteCard(this.text,
+      {super.key, this.fill = Colors.white, this.foreground = AppColors.sub});
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +469,8 @@ class NoteCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.line),
       ),
-      child: Text(text, style: TextStyle(fontSize: 12, color: foreground, height: 1.5)),
+      child: Text(text,
+          style: TextStyle(fontSize: 12, color: foreground, height: 1.5)),
     );
   }
 }
@@ -315,7 +489,8 @@ class EmptyHint extends StatelessWidget {
         children: [
           Icon(icon, size: 36, color: AppColors.grey),
           const SizedBox(height: 10),
-          Text(text, style: const TextStyle(fontSize: 13, color: AppColors.sub)),
+          Text(text,
+              style: const TextStyle(fontSize: 13, color: AppColors.sub)),
         ],
       ),
     );
@@ -338,8 +513,11 @@ Future<bool> showConfirm(
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      content: Text(message, style: const TextStyle(fontSize: 13.5, color: AppColors.sub, height: 1.5)),
+      title: Text(title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      content: Text(message,
+          style: const TextStyle(
+              fontSize: 13.5, color: AppColors.sub, height: 1.5)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
@@ -376,7 +554,8 @@ Future<T?> showAppBottomSheet<T>(
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -385,7 +564,9 @@ Future<T?> showAppBottomSheet<T>(
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700)),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),

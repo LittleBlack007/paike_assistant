@@ -40,7 +40,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     state = AppSettings(
-      teacherName: prefs.getString('teacher_name') ?? '王老师',
+      teacherName: prefs.getString('teacher_name') ?? '小飞侠',
       orgName: prefs.getString('org_name') ?? '阳光艺术中心 · 授课老师',
       reminderMinutes: prefs.getInt('reminder_minutes') ?? 15,
       cloudBackupEnabled: prefs.getBool('cloud_backup_enabled') ?? false,

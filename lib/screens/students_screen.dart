@@ -17,11 +17,20 @@ class StudentsScreen extends ConsumerStatefulWidget {
 
 class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   final _searchCtrl = TextEditingController();
+  final Set<String> _removedIds = <String>{};
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _deleteStudent(Student s) async {
+    setState(() => _removedIds.add(s.id));
+    await ref.read(repositoryProvider).softDeleteStudent(s.id);
+    if (!mounted) return;
+    refreshData(ref);
+    showToast(context, '已删除学生');
   }
 
   @override
@@ -34,9 +43,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final templates = ref.watch(allTemplatesProvider).value ?? const [];
     final templateNames = {for (final t in templates) t.id: t.name};
 
-    final filtered = query.isEmpty
-        ? students
-        : students.where((s) => s.name.contains(query)).toList();
+    final filtered = (query.isEmpty
+            ? students
+            : students.where((s) => s.name.contains(query)).toList())
+        .where((s) => !_removedIds.contains(s.id))
+        .toList();
 
     return Scaffold(
       appBar: AppNavBar(
@@ -69,63 +80,75 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   : Column(
                       children: filtered.map((s) {
                         final attended = monthLessons
-                            .where((l) => !l.isCancelled && l.studentIds.contains(s.id))
+                            .where((l) =>
+                                !l.isCancelled && l.studentIds.contains(s.id))
                             .toList();
                         final courseName = attended.isEmpty
                             ? '本月暂无排课'
                             : '本月已上 ${attended.length} 节 · ${templateNames[attended.first.templateId] ?? attended.first.name}';
-                        return InkWell(
-                          onTap: () => context.go('/students/form?id=${s.id}'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              border: Border(bottom: BorderSide(color: AppColors.line)),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  margin: const EdgeInsets.only(right: 11),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    s.name.isEmpty ? '?' : s.name[0],
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryDark,
+                        return SwipeDeleteRow(
+                          key: ValueKey('student-${s.id}'),
+                          onDelete: () => _deleteStudent(s),
+                          child: InkWell(
+                            onTap: () =>
+                                context.go('/students/form?id=${s.id}'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                border: Border(
+                                    bottom: BorderSide(color: AppColors.line)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    margin: const EdgeInsets.only(right: 11),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      s.name.isEmpty ? '?' : s.name[0],
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryDark,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(s.name,
-                                          style: const TextStyle(
-                                              fontSize: 14, fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 2),
-                                      Text(courseName,
-                                          style: const TextStyle(
-                                              fontSize: 12, color: AppColors.sub)),
-                                    ],
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(s.name,
+                                            style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text(courseName,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.sub)),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const Icon(Icons.chevron_right,
-                                    size: 18, color: Color(0xFFC2C7D4)),
-                              ],
+                                  const Icon(Icons.chevron_right,
+                                      size: 18, color: Color(0xFFC2C7D4)),
+                                ],
+                              ),
                             ),
                           ),
                         );
                       }).toList(),
                     ),
             ),
-            const NoteCard('删除策略：软删除，历史排课与统计记录保留，学生仅标记「已移除」。'),
+            const NoteCard(
+                '从右向左滑动学生行，右侧会出现垃圾桶图标，点击即可直接删除（无需弹窗）；历史排课与统计记录保留，学生仅标记「已移除」。'),
           ],
         ),
       ),
