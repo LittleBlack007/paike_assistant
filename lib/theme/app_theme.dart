@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+
+class AppColors {
+  static const primary = Color(0xFF4F6EF7);
+  static const primaryDark = Color(0xFF3A55D6);
+  static const primaryLight = Color(0xFFEEF1FF);
+  static const ink = Color(0xFF1F2430);
+  static const sub = Color(0xFF6B7280);
+  static const line = Color(0xFFE7E9F0);
+  static const bg = Color(0xFFF4F6FB);
+  static const green = Color(0xFF22C08A);
+  static const amber = Color(0xFFF5A623);
+  static const red = Color(0xFFEF5B6B);
+  static const violet = Color(0xFF8B5CF6);
+  static const grey = Color(0xFFB8BFCC);
+
+  static const List<Color> palette = [
+    primary,
+    green,
+    amber,
+    violet,
+    Color(0xFF06B6D4),
+    Color(0xFFEC4899),
+    Color(0xFF10B981),
+    Color(0xFFF97316),
+  ];
+
+  static String hexOf(Color c) {
+    final s = c.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
+    return '#$s';
+  }
+
+  static Color fromHex(String hex) {
+    final s = hex.replaceAll('#', '').toUpperCase();
+    if (s.length == 6) return Color(int.parse('FF$s', radix: 16));
+    return Color(int.parse(s.padLeft(8, 'F'), radix: 16));
+  }
+}
+
+class AppTheme {
+  static ThemeData light() {
+    final base = ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: AppColors.bg,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        primary: AppColors.primary,
+        surface: Colors.white,
+        error: AppColors.red,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.ink,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        titleTextStyle: TextStyle(
+          color: AppColors.ink,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        indicatorColor: AppColors.primaryLight,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 11,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
+              color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.sub,
+            )),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.sub,
+              size: 22,
+            )),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+        labelStyle: const TextStyle(fontSize: 12.5, color: AppColors.sub),
+        hintStyle: const TextStyle(fontSize: 13, color: AppColors.grey),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.ink,
+        contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return base;
+  }
+}

@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class DateUtilsX {
+  static const List<String> weekNames = ['', '一', '二', '三', '四', '五', '六', '日'];
+
+  static String dateKey(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
+  static String monthKey(DateTime d) => DateFormat('yyyy-MM').format(d);
+  static String monthLabel(DateTime d) => '${d.year}年${d.month}月';
+  static String dayLabel(DateTime d) => '${d.month}月${d.day}日';
+
+  static DateTime monthOf(DateTime d) => DateTime(d.year, d.month, 1);
+  static DateTime addMonths(DateTime m, int delta) => DateTime(m.year, m.month + delta, 1);
+
+  static DateTime parseDate(String key) {
+    final p = key.split('-').map(int.parse).toList();
+    return DateTime(p[0], p[1], p[2]);
+  }
+
+  static bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static String weekdayLabel(int weekday) => weekNames[weekday];
+
+  static List<DateTime> gridDays(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final start = first.subtract(Duration(days: first.weekday - 1));
+    return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
+  }
+
+  static final RegExp timeRegex = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+
+  static bool isValidTime(String s) => timeRegex.hasMatch(s);
+
+  static int timeToMinutes(String hhmm) {
+    if (!isValidTime(hhmm)) return -1;
+    final p = hhmm.split(':');
+    return int.parse(p[0]) * 60 + int.parse(p[1]);
+  }
+
+  static int durationMinutes(String start, String end) =>
+      timeToMinutes(end) - timeToMinutes(start);
+
+  static String minutesToHhmm(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+
+  static String formatTimeOfDay(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  static TimeOfDay parseTimeOfDay(String s) {
+    final p = s.split(':');
+    return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
+  }
+}

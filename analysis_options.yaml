@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Flutter 3.47+ 将 material.dart / Color.value / RadioListTile 标为弃用；
+    # 为兼容 Flutter 3.24+ 仍沿用稳定 API，暂屏蔽弃用提示。
+    deprecated_member_use: ignore
+    invalid_use_of_visible_for_testing_member: ignore
+  exclude:
+    - build/**
+    - android/**
