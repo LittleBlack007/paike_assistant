@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/state/app_providers.dart';
@@ -49,7 +50,6 @@ class TemplateForm extends ConsumerStatefulWidget {
 class _TemplateFormState extends ConsumerState<TemplateForm> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _locationCtrl;
-  late final Set<int> _weekdays;
   late final Set<String> _studentIds;
   late String _start;
   late String _end;
@@ -57,13 +57,42 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
   bool _syncThisMonth = false;
   bool _saving = false;
 
+  // 热重载可能复用旧 State，新增字段采用懒初始化避免未初始化异常
+  String? _groupIdValue;
+  TemplateRepeatMode? _repeatModeValue;
+  Set<int>? _weekdaysValue;
+  Set<String>? _specificDatesValue;
+  DateTime? _datePickerAnchorValue;
+
+  // 空字符串表示「未分组」，避免热重载回退到模板原分组
+  String get _groupId => _groupIdValue ?? widget.template?.groupId ?? '';
+  TemplateRepeatMode get _repeatMode => _repeatModeValue ??=
+      widget.template?.repeatMode ?? TemplateRepeatMode.weekly;
+  Set<int> get _weekdays =>
+      _weekdaysValue ??= <int>{...?widget.template?.weekdays};
+  Set<String> get _specificDates =>
+      _specificDatesValue ??= <String>{...?widget.template?.specificDates};
+  DateTime get _datePickerAnchor => _datePickerAnchorValue ??= () {
+        final sorted = _specificDates.toList()..sort();
+        return sorted.isEmpty
+            ? DateUtilsX.monthOf(DateTime.now())
+            : DateUtilsX.parseDate(sorted.last).add(const Duration(days: 1));
+      }();
+
   @override
   void initState() {
     super.initState();
     final t = widget.template;
     _nameCtrl = TextEditingController(text: t?.name ?? '');
     _locationCtrl = TextEditingController(text: t?.location ?? '');
-    _weekdays = <int>{...?t?.weekdays};
+    _groupIdValue = t?.groupId;
+    _repeatModeValue = t?.repeatMode ?? TemplateRepeatMode.weekly;
+    _weekdaysValue = <int>{...?t?.weekdays};
+    _specificDatesValue = <String>{...?t?.specificDates};
+    final sortedDates = _specificDates.toList()..sort();
+    _datePickerAnchorValue = sortedDates.isEmpty
+        ? DateUtilsX.monthOf(DateTime.now())
+        : DateUtilsX.parseDate(sortedDates.last).add(const Duration(days: 1));
     _studentIds = <String>{...?t?.defaultStudentIds};
     _start = t?.startTime ?? '14:00';
     _end = t?.endTime ?? '15:00';
@@ -84,8 +113,13 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
       showToast(context, '请填写课程名称');
       return;
     }
-    if (_weekdays.isEmpty) {
+    if (_repeatMode == TemplateRepeatMode.weekly && _weekdays.isEmpty) {
       showToast(context, '请至少选择一个星期几');
+      return;
+    }
+    if (_repeatMode == TemplateRepeatMode.specificDates &&
+        _specificDates.isEmpty) {
+      showToast(context, '请至少选择一个上课日期');
       return;
     }
     if (duration <= 0) {
@@ -94,10 +128,15 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     }
     setState(() => _saving = true);
     final repo = ref.read(repositoryProvider);
+    final weekdays = _weekdays.toList()..sort();
+    final specificDates = _specificDates.toList()..sort();
     final saved = widget.template == null
         ? CourseTemplate.create(
             name: name,
-            weekdays: _weekdays.toList()..sort(),
+            groupId: _groupId.isEmpty ? null : _groupId,
+            repeatMode: _repeatMode,
+            weekdays: weekdays,
+            specificDates: specificDates,
             startTime: _start,
             endTime: _end,
             location: _locationCtrl.text.trim(),
@@ -106,7 +145,11 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
           )
         : widget.template!.copyWith(
             name: name,
-            weekdays: _weekdays.toList()..sort(),
+            groupId: _groupId.isEmpty ? null : _groupId,
+            clearGroupId: _groupId.isEmpty,
+            repeatMode: _repeatMode,
+            weekdays: weekdays,
+            specificDates: specificDates,
             startTime: _start,
             endTime: _end,
             location: _locationCtrl.text.trim(),
@@ -171,9 +214,34 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     context.go('/templates');
   }
 
+  Widget _modeTab(String label, bool active, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active ? Colors.white : AppColors.sub,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
+    final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
     final duration = DateUtilsX.durationMinutes(_start, _end);
     final editing = widget.template != null;
 
@@ -191,23 +259,113 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                     children: [
                       AppInput(
                           label: '课程名称', controller: _nameCtrl, required: true),
-                      const FieldLabel('星期几（可多选）', required: true),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: List.generate(7, (i) {
-                          final w = i + 1;
-                          return ChipToggle(
-                            label: '周${DateUtilsX.weekNames[w]}',
-                            selected: _weekdays.contains(w),
-                            onTap: () => setState(
-                              () => _weekdays.contains(w)
-                                  ? _weekdays.remove(w)
-                                  : _weekdays.add(w),
-                            ),
-                          );
-                        }),
+                      GroupPicker(
+                        groupId: _groupId.isEmpty ? null : _groupId,
+                        groups: groups,
+                        onChanged: (id) =>
+                            setState(() => _groupIdValue = id ?? ''),
                       ),
+                      const FieldLabel('排课方式', required: true),
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppColors.bg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            _modeTab(
+                              '按星期几重复',
+                              _repeatMode == TemplateRepeatMode.weekly,
+                              () => setState(() =>
+                                  _repeatModeValue =
+                                      TemplateRepeatMode.weekly),
+                            ),
+                            _modeTab(
+                              '指定某一天',
+                              _repeatMode == TemplateRepeatMode.specificDates,
+                              () => setState(() =>
+                                  _repeatModeValue =
+                                      TemplateRepeatMode.specificDates),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (_repeatMode == TemplateRepeatMode.weekly) ...[
+                        const FieldLabel('星期几（可多选）', required: true),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: List.generate(7, (i) {
+                            final w = i + 1;
+                            return ChipToggle(
+                              label: '周${DateUtilsX.weekNames[w]}',
+                              selected: _weekdays.contains(w),
+                              onTap: () => setState(
+                                () => _weekdays.contains(w)
+                                    ? _weekdays.remove(w)
+                                    : _weekdays.add(w),
+                              ),
+                            );
+                          }),
+                        ),
+                      ] else ...[
+                        const FieldLabel('上课日期（可多选）', required: true),
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _datePickerAnchor,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2100),
+                              helpText: '选择上课日期',
+                            );
+                            if (picked != null && mounted) {
+                              setState(() {
+                                _specificDates.add(DateUtilsX.dateKey(picked));
+                                _datePickerAnchorValue =
+                                    picked.add(const Duration(days: 1));
+                              });
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: InputDecorator(
+                            decoration: const InputDecoration(),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.event,
+                                    size: 16, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _specificDates.isEmpty
+                                      ? '点击选择上课日期'
+                                      : '继续添加日期（已选 ${_specificDates.length} 天）',
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          children: (_specificDates.toList()..sort()).map((key) {
+                            return ChipToggle(
+                              label: '${CourseTemplate.dateLabelOf(key)} ×',
+                              selected: true,
+                              onTap: () =>
+                                  setState(() => _specificDates.remove(key)),
+                            );
+                          }).toList(),
+                        ),
+                        NoteCard(_specificDates.isEmpty
+                            ? '点击上方日期栏选择某一天，可添加多个日期；仅在这些日期排课，不按周重复。'
+                            : '已选 ${_specificDates.length} 个日期，批量排课与同步本月仅按这些日期生成课程。'),
+                      ],
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -291,7 +449,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                             title: const Text('同步更新本月排课',
                                 style: TextStyle(
                                     fontSize: 13, fontWeight: FontWeight.w600)),
-                            subtitle: const Text('按新模板信息更新本月已生成的课程实例',
+                            subtitle: const Text('按新模板日期、时间等信息更新本月已生成的课程实例',
                                 style: TextStyle(
                                     fontSize: 11.5, color: AppColors.sub)),
                             controlAffinity: ListTileControlAffinity.leading,

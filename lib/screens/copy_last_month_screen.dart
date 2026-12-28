@@ -37,7 +37,7 @@ class CopyLastMonthScreen extends ConsumerWidget {
     refreshData(ref);
     final skipped = result.skippedTemplates.isEmpty
         ? ''
-        : '（跳过已删除模板：${result.skippedTemplates.join('、')}）';
+        : '（跳过已删除/指定日期模板：${result.skippedTemplates.join('、')}）';
     showToast(context, '已复制 ${result.lessons.length} 节课$skipped');
     context.go('/calendar');
   }
@@ -97,7 +97,7 @@ class CopyLastMonthScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '按「星期几 + 时间」平移日期；已删除的模板自动跳过。\n'
+                    '按「星期几 + 时间」平移日期；已删除的模板与指定日期模板自动跳过。\n'
                     '${currentCount > 0 ? '当月已有 $currentCount 条记录，请选择处理方式：' : '当月暂无排课，将直接生成：'}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12.5, color: AppColors.sub, height: 1.5),

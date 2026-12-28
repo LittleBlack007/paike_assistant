@@ -5,6 +5,7 @@ import 'package:paike_assistant/screens/batch_schedule_screen.dart';
 import 'package:paike_assistant/screens/calendar_screen.dart';
 import 'package:paike_assistant/screens/copy_last_month_screen.dart';
 import 'package:paike_assistant/screens/day_lessons_screen.dart';
+import 'package:paike_assistant/screens/groups_screen.dart';
 import 'package:paike_assistant/screens/add_lesson_screen.dart';
 import 'package:paike_assistant/screens/lesson_detail_screen.dart';
 import 'package:paike_assistant/screens/settings_screen.dart';
@@ -69,6 +70,11 @@ final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
                       studentId: state.uri.queryParameters['id'],
                     ),
                   ),
+                  GoRoute(
+                    path: 'groups',
+                    builder: (context, state) =>
+                        const GroupsScreen(returnTo: 'students'),
+                  ),
                 ],
               ),
             ]),
@@ -82,6 +88,11 @@ final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
                     builder: (context, state) => TemplateFormScreen(
                       templateId: state.uri.queryParameters['id'],
                     ),
+                  ),
+                  GoRoute(
+                    path: 'groups',
+                    builder: (context, state) =>
+                        const GroupsScreen(returnTo: 'templates'),
                   ),
                 ],
               ),

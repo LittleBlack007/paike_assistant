@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 class AppDatabase {
   AppDatabase._();
@@ -16,13 +17,75 @@ class AppDatabase {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'paike_assistant.db'),
-      version: 1,
+      version: 4,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = OFF'),
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+              "ALTER TABLE templates ADD COLUMN repeat_mode TEXT NOT NULL DEFAULT 'weekly'");
+          await db.execute(
+              "ALTER TABLE templates ADD COLUMN specific_dates TEXT NOT NULL DEFAULT '[]'");
+        }
+        if (oldVersion < 3) {
+          await db.execute(
+              "ALTER TABLE students ADD COLUMN group_name TEXT NOT NULL DEFAULT ''");
+          await db.execute(
+              "ALTER TABLE templates ADD COLUMN group_name TEXT NOT NULL DEFAULT ''");
+        }
+        if (oldVersion < 4) {
+          await db.execute('''
+            CREATE TABLE groups (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL UNIQUE,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await db.execute("ALTER TABLE students ADD COLUMN group_id TEXT");
+          await db.execute("ALTER TABLE templates ADD COLUMN group_id TEXT");
+          // 将 v3 中按名称保存的分组迁移为可管理的分组记录
+          final rows = await db.rawQuery('''
+            SELECT DISTINCT group_name FROM (
+              SELECT group_name FROM students
+              UNION ALL
+              SELECT group_name FROM templates
+            ) WHERE group_name IS NOT NULL AND group_name != ''
+          ''');
+          final now = DateTime.now().millisecondsSinceEpoch;
+          for (final row in rows) {
+            await db.insert('groups', {
+              'id': const Uuid().v4(),
+              'name': row['group_name'] as String,
+              'created_at': now,
+              'updated_at': now,
+            });
+          }
+          await db.execute('''
+            UPDATE students SET group_id =
+              (SELECT id FROM groups WHERE groups.name = students.group_name)
+            WHERE group_name IS NOT NULL AND group_name != ''
+          ''');
+          await db.execute('''
+            UPDATE templates SET group_id =
+              (SELECT id FROM groups WHERE groups.name = templates.group_name)
+            WHERE group_name IS NOT NULL AND group_name != ''
+          ''');
+        }
+      },
       onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE groups (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          )
+        ''');
         await db.execute('''
           CREATE TABLE students (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
+            group_id TEXT,
             phone TEXT NOT NULL DEFAULT '',
             note TEXT NOT NULL DEFAULT '',
             deleted_at INTEGER,
@@ -34,7 +97,10 @@ class AppDatabase {
           CREATE TABLE templates (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
+            repeat_mode TEXT NOT NULL DEFAULT 'weekly',
+            group_id TEXT,
             weekdays TEXT NOT NULL,
+            specific_dates TEXT NOT NULL DEFAULT '[]',
             start_time TEXT NOT NULL,
             end_time TEXT NOT NULL,
             location TEXT NOT NULL DEFAULT '',

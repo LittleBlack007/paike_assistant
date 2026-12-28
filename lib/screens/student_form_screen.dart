@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/state/app_providers.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
@@ -47,6 +48,7 @@ class StudentForm extends ConsumerStatefulWidget {
 
 class _StudentFormState extends ConsumerState<StudentForm> {
   late final TextEditingController _nameCtrl;
+  String? _groupId;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _noteCtrl;
   bool _saving = false;
@@ -55,6 +57,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.student?.name ?? '');
+    _groupId = widget.student?.groupId;
     _phoneCtrl = TextEditingController(text: widget.student?.phone ?? '');
     _noteCtrl = TextEditingController(text: widget.student?.note ?? '');
   }
@@ -78,12 +81,15 @@ class _StudentFormState extends ConsumerState<StudentForm> {
     if (widget.student == null) {
       await repo.saveStudent(Student.create(
         name: name,
+        groupId: _groupId,
         phone: _phoneCtrl.text.trim(),
         note: _noteCtrl.text.trim(),
       ));
     } else {
       await repo.saveStudent(widget.student!.copyWith(
         name: name,
+        groupId: _groupId,
+        clearGroupId: _groupId == null || _groupId!.isEmpty,
         phone: _phoneCtrl.text.trim(),
         note: _noteCtrl.text.trim(),
       ));
@@ -113,6 +119,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
   @override
   Widget build(BuildContext context) {
     final existing = ref.watch(allStudentsProvider).value ?? const <Student>[];
+    final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
     final name = _nameCtrl.text.trim();
     final duplicate = name.isNotEmpty &&
         existing.any((s) =>
@@ -142,6 +149,11 @@ class _StudentFormState extends ConsumerState<StudentForm> {
                       style: const TextStyle(fontSize: 12, color: AppColors.amber),
                     ),
                   ),
+                GroupPicker(
+                  groupId: _groupId,
+                  groups: groups,
+                  onChanged: (id) => setState(() => _groupId = id),
+                ),
                 AppInput(
                   label: '联系电话',
                   controller: _phoneCtrl,

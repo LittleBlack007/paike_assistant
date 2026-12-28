@@ -1,5 +1,6 @@
 import 'package:paike_assistant/data/app_database.dart';
 import 'package:paike_assistant/data/seed_data.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
@@ -39,6 +40,41 @@ class AppRepository {
       color: sample.color,
       studentIds: sample.defaultStudentIds,
     ));
+  }
+
+  // ---------- Groups ----------
+  Future<List<AppGroup>> getGroups() async {
+    final db = await _db.database;
+    final rows = await db.query('groups', orderBy: 'created_at ASC');
+    return rows.map(AppGroup.fromMap).toList();
+  }
+
+  Future<void> saveGroup(AppGroup g) async {
+    final db = await _db.database;
+    await db.insert('groups', g.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> renameGroup(String id, String name) async {
+    final db = await _db.database;
+    await db.update(
+      'groups',
+      {'name': name.trim(), 'updated_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteGroup(String id) async {
+    final db = await _db.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.update('students', {'group_id': null, 'updated_at': now},
+          where: 'group_id = ?', whereArgs: [id]);
+      await txn.update('templates', {'group_id': null, 'updated_at': now},
+          where: 'group_id = ?', whereArgs: [id]);
+      await txn.delete('groups', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   // ---------- Students ----------
@@ -210,15 +246,39 @@ class AppRepository {
     required String month,
   }) async {
     final monthLessons = await getLessons(month);
-    for (final l in monthLessons) {
-      if (l.templateId != template.id) continue;
-      await saveLesson(l.copyWith(
-        name: template.name,
-        startTime: template.startTime,
-        endTime: template.endTime,
-        location: template.location,
-        color: template.color,
-      ));
+    final expected = ScheduleService.lessonsForTemplateInMonth(
+      template,
+      DateUtilsX.parseDate('$month-01'),
+    );
+    final expectedDates = expected.map((e) => e.date).toSet();
+    final staleIds = monthLessons
+        .where((l) => l.templateId == template.id && !expectedDates.contains(l.date))
+        .map((l) => l.id)
+        .toList();
+    await deleteLessonsByIds(staleIds);
+    final remaining = monthLessons.where((l) => !staleIds.contains(l.id)).toList();
+
+    for (final candidate in expected) {
+      Lesson? existing;
+      for (final l in remaining) {
+        if (l.templateId == template.id && l.date == candidate.date) {
+          existing = l;
+          break;
+        }
+      }
+      if (existing != null) {
+        await saveLesson(existing.copyWith(
+          name: template.name,
+          startTime: template.startTime,
+          endTime: template.endTime,
+          location: template.location,
+          color: template.color,
+          studentIds: template.defaultStudentIds,
+        ));
+      } else if (!remaining.any((l) => ScheduleService.overlaps(l, candidate))) {
+        await saveLesson(candidate);
+        remaining.add(candidate);
+      }
     }
   }
 
@@ -238,6 +298,7 @@ class AppRepository {
     return {
       'version': 1,
       'exported_at': DateTime.now().toIso8601String(),
+      'groups': await db.query('groups'),
       'students': await db.query('students'),
       'templates': await db.query('templates'),
       'lessons': await db.query('lessons'),
@@ -245,27 +306,62 @@ class AppRepository {
   }
 
   Future<void> restoreSnapshot(Map<String, Object?> snapshot) async {
+    final groups = (snapshot['groups'] as List<dynamic>? ?? [])
+        .map((e) => AppGroup.fromMap(Map<String, Object?>.from(e as Map)))
+        .toList();
     final students = (snapshot['students'] as List<dynamic>? ?? [])
-        .map((e) => Student.fromMap(Map<String, Object?>.from(e as Map)))
+        .map((e) => Map<String, Object?>.from(e as Map))
         .toList();
     final templates = (snapshot['templates'] as List<dynamic>? ?? [])
-        .map((e) => CourseTemplate.fromMap(Map<String, Object?>.from(e as Map)))
+        .map((e) => Map<String, Object?>.from(e as Map))
         .toList();
     final lessons = (snapshot['lessons'] as List<dynamic>? ?? [])
         .map((e) => Lesson.fromMap(Map<String, Object?>.from(e as Map)))
         .toList();
+
+    // 兼容按 group_name 存分组的旧备份
+    if (snapshot['groups'] == null) {
+      final legacyNames = <String>{
+        for (final row in [...students, ...templates])
+          if ((row['group_name'] as String?)?.trim().isNotEmpty ?? false)
+            row['group_name'] as String,
+      };
+      final idByName = <String, String>{};
+      for (final name in legacyNames) {
+        final g = AppGroup.create(name: name);
+        groups.add(g);
+        idByName[name] = g.id;
+      }
+      for (final row in [...students, ...templates]) {
+        final legacyName = row['group_name'] as String?;
+        if (row['group_id'] == null &&
+            legacyName != null &&
+            idByName.containsKey(legacyName)) {
+          row['group_id'] = idByName[legacyName];
+        }
+      }
+    }
+
+    // 清理已废弃的列，避免旧备份插入新表时报错
+    for (final row in [...students, ...templates]) {
+      row.remove('group_name');
+    }
 
     final db = await _db.database;
     await db.transaction((txn) async {
       await txn.delete('lessons');
       await txn.delete('templates');
       await txn.delete('students');
+      await txn.delete('groups');
       final batch = txn.batch();
+      for (final g in groups) {
+        batch.insert('groups', g.toMap());
+      }
       for (final s in students) {
-        batch.insert('students', s.toMap());
+        batch.insert('students', s);
       }
       for (final t in templates) {
-        batch.insert('templates', t.toMap());
+        batch.insert('templates', t);
       }
       for (final l in lessons) {
         batch.insert('lessons', l.toMap());

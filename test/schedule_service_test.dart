@@ -1,17 +1,22 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/services/mini_xlsx.dart';
 import 'package:paike_assistant/services/schedule_service.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
+import 'package:paike_assistant/widgets/common.dart';
 
 CourseTemplate makeTemplate({
   required String id,
   required String name,
-  required List<int> weekdays,
+  String? groupId,
+  List<int> weekdays = const [],
+  TemplateRepeatMode repeatMode = TemplateRepeatMode.weekly,
+  List<String> specificDates = const [],
   String start = '14:00',
   String end = '15:00',
   int? deletedAt,
@@ -19,7 +24,10 @@ CourseTemplate makeTemplate({
     CourseTemplate(
       id: id,
       name: name,
+      groupId: groupId,
+      repeatMode: repeatMode,
       weekdays: weekdays,
+      specificDates: specificDates,
       startTime: start,
       endTime: end,
       location: '3号教室',
@@ -124,6 +132,48 @@ void main() {
       final b = makeLesson(id: 'b', date: '2026-01-05', start: '15:00', end: '16:00');
       expect(ScheduleService.overlaps(a, b), false);
     });
+
+    test('指定日期模板仅在所选日期生成课程', () {
+      final template = makeTemplate(
+        id: 't3',
+        name: '体验课',
+        weekdays: const [1],
+        repeatMode: TemplateRepeatMode.specificDates,
+        specificDates: const ['2026-01-07', '2026-01-10', '2025-12-29'],
+      );
+      final preview = ScheduleService.generateBatchLessons(
+        month: DateTime(2026, 1),
+        templates: [template],
+        existing: const [],
+      );
+      expect(preview.lessons.map((l) => l.date).toList(), [
+        '2026-01-07',
+        '2026-01-10',
+      ]);
+      expect(template.matchesDate(DateTime(2026, 1, 5)), false);
+      expect(template.matchesDate(DateTime(2026, 1, 7)), true);
+    });
+
+    test('模板序列化兼容旧记录并保留日期设置', () {
+      final dateTemplate = makeTemplate(
+        id: 't4',
+        name: '临时课',
+        repeatMode: TemplateRepeatMode.specificDates,
+        specificDates: const ['2026-01-07'],
+      );
+      final restored = CourseTemplate.fromMap(dateTemplate.toMap());
+      expect(restored.repeatMode, TemplateRepeatMode.specificDates);
+      expect(restored.specificDates, ['2026-01-07']);
+      expect(restored.scheduleText, '1/7 周三');
+      expect(restored.hasSchedule(), true);
+
+      final legacy = Map<String, Object?>.from(dateTemplate.toMap())
+        ..remove('repeat_mode')
+        ..remove('specific_dates');
+      final oldTemplate = CourseTemplate.fromMap(legacy);
+      expect(oldTemplate.repeatMode, TemplateRepeatMode.weekly);
+      expect(oldTemplate.specificDates, isEmpty);
+    });
   });
 
   group('ScheduleService.copyLastMonthLessons', () {
@@ -146,6 +196,29 @@ void main() {
       expect(result.skippedTemplates, ['已删模板']);
       expect(result.lessons.every((l) => l.source == LessonSource.copyLastMonth), true);
     });
+
+    test('指定日期模板不参与按星期平移复制', () {
+      final templates = [
+        makeTemplate(id: 't1', name: '钢琴一对一', weekdays: const [1]),
+        makeTemplate(
+          id: 't3',
+          name: '体验课',
+          repeatMode: TemplateRepeatMode.specificDates,
+          specificDates: const ['2025-12-01'],
+        ),
+      ];
+      final all = [
+        makeLesson(id: 'l1', date: '2025-12-01', templateId: 't1'),
+        makeLesson(id: 'l2', date: '2025-12-01', templateId: 't3', name: '体验课'),
+      ];
+      final result = ScheduleService.copyLastMonthLessons(
+        targetMonth: DateTime(2026, 1),
+        allLessons: all,
+        templates: templates,
+      );
+      expect(result.lessons.length, 4);
+      expect(result.skippedTemplates, ['体验课']);
+    });
   });
 
   group('ScheduleService.computeStats', () {
@@ -164,6 +237,39 @@ void main() {
       expect(stats.byCourse['钢琴一对一'], 1);
       expect(stats.byStudent['s1'], 1);
       expect(stats.studentCount, 1);
+    });
+  });
+
+  group('分组', () {
+    test('分组模型可新增/改名并序列化', () {
+      final group = AppGroup.create(name: '钢琴班');
+      expect(AppGroup.fromMap(group.toMap()).name, '钢琴班');
+      final renamed = group.copyWith(name: '启蒙班');
+      expect(renamed.id, group.id);
+      expect(renamed.name, '启蒙班');
+    });
+
+    test('学生与模板通过 groupId 关联并兼容旧记录', () {
+      final student = Student.create(name: '林小雨', groupId: 'g1');
+      expect(Student.fromMap(student.toMap()).groupId, 'g1');
+      expect(student.copyWith(clearGroupId: true).groupId, isNull);
+
+      final template = makeTemplate(id: 't5', name: '素描班', groupId: 'g2');
+      expect(CourseTemplate.fromMap(template.toMap()).groupId, 'g2');
+      expect(template.copyWith(clearGroupId: true).groupId, isNull);
+
+      final legacyStudent = Map<String, Object?>.from(student.toMap())
+        ..remove('group_id')
+        ..['group_name'] = '钢琴班';
+      expect(Student.fromMap(legacyStudent).groupId, isNull);
+    });
+
+    test('分组筛选支持全部、指定分组与未分组', () {
+      expect(matchesGroupFilter('g1', ''), true);
+      expect(matchesGroupFilter('g1', 'g1'), true);
+      expect(matchesGroupFilter('g1', 'g2'), false);
+      expect(matchesGroupFilter(null, kUngroupedGroup), true);
+      expect(matchesGroupFilter('g1', kUngroupedGroup), false);
     });
   });
 

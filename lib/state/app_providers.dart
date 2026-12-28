@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paike_assistant/data/app_database.dart';
 import 'package:paike_assistant/data/app_repository.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/app_settings.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
@@ -12,6 +13,8 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase.instance)
 final repositoryProvider = Provider<AppRepository>(
     (ref) => AppRepository(ref.watch(appDatabaseProvider)));
 
+final groupsProvider = FutureProvider<List<AppGroup>>(
+    (ref) => ref.watch(repositoryProvider).getGroups());
 final studentsProvider = FutureProvider<List<Student>>(
     (ref) => ref.watch(repositoryProvider).getStudents());
 final allStudentsProvider = FutureProvider<List<Student>>(
@@ -89,6 +92,7 @@ final settingsProvider =
     StateNotifierProvider<SettingsNotifier, AppSettings>((ref) => SettingsNotifier());
 
 void refreshData(WidgetRef ref) {
+  ref.invalidate(groupsProvider);
   ref.invalidate(studentsProvider);
   ref.invalidate(allStudentsProvider);
   ref.invalidate(templatesProvider);

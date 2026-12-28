@@ -58,41 +58,50 @@ class ScheduleService {
     return aStart < bEnd && aEnd > bStart;
   }
 
+  static List<Lesson> lessonsForTemplateInMonth(
+    CourseTemplate template,
+    DateTime month,
+  ) {
+    if (template.isDeleted || !template.hasSchedule()) return const [];
+    final monthKey = DateUtilsX.monthKey(month);
+    final days = DateUtilsX.gridDays(month)
+        .where((d) => DateUtilsX.monthKey(d) == monthKey && template.matchesDate(d));
+    return days
+        .map((d) {
+          final dateKey = DateUtilsX.dateKey(d);
+          return Lesson.create(
+            id: 'batch_${template.id}_${dateKey}_${template.startTime}',
+            date: dateKey,
+            templateId: template.id,
+            name: template.name,
+            startTime: template.startTime,
+            endTime: template.endTime,
+            location: template.location,
+            color: template.color,
+            studentIds: template.defaultStudentIds,
+            source: LessonSource.batch,
+          );
+        })
+        .toList();
+  }
+
   static BatchPreview generateBatchLessons({
     required DateTime month,
     required List<CourseTemplate> templates,
     required List<Lesson> existing,
     ConflictPolicy conflictPolicy = ConflictPolicy.skip,
   }) {
-    final monthKey = DateUtilsX.monthKey(month);
     final pool = List<Lesson>.from(existing);
-    final days = DateUtilsX.gridDays(month)
-        .where((d) => DateUtilsX.monthKey(d) == monthKey)
-        .toList();
     final generated = <Lesson>[];
     var conflicts = 0;
     var deletedCount = 0;
 
     for (final t in templates) {
-      if (t.isDeleted || t.weekdays.isEmpty) {
-        if (t.isDeleted) deletedCount++;
+      if (t.isDeleted) {
+        deletedCount++;
         continue;
       }
-      for (final d in days) {
-        if (!t.weekdays.contains(d.weekday)) continue;
-        final dateKey = DateUtilsX.dateKey(d);
-        final candidate = Lesson.create(
-          id: 'batch_${t.id}_${dateKey}_${t.startTime}',
-          date: dateKey,
-          templateId: t.id,
-          name: t.name,
-          startTime: t.startTime,
-          endTime: t.endTime,
-          location: t.location,
-          color: t.color,
-          studentIds: t.defaultStudentIds,
-          source: LessonSource.batch,
-        );
+      for (final candidate in lessonsForTemplateInMonth(t, month)) {
         final hasConflict = pool.any((e) => overlaps(e, candidate)) ||
             generated.any((g) => overlaps(g, candidate));
         if (hasConflict) {
@@ -149,7 +158,7 @@ class ScheduleService {
     for (final src in sourceLessons) {
       if (src.templateId != null) {
         final template = templateMap[src.templateId];
-        if (template == null || template.isDeleted) {
+        if (template == null || template.isDeleted || template.isDateBased) {
           if (!skipped.contains(src.name)) skipped.add(src.name);
           continue;
         }

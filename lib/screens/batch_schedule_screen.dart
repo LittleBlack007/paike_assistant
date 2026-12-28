@@ -218,7 +218,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                                     fontSize: 14, fontWeight: FontWeight.w600)),
                                             const SizedBox(height: 2),
                                             Text(
-                                                '${t.weekdaysText} ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
+                                                '${t.repeatModeLabel}：${t.scheduleText} ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
                                                 style: const TextStyle(
                                                     fontSize: 12, color: AppColors.sub)),
                                           ],
@@ -244,7 +244,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                         ? null
                         : () => setState(() => _step = 2),
                   ),
-                  const NoteCard('按模板的「星期几 + 时间」自动铺满全月，生成前可逐条调整与删除。'),
+                  const NoteCard('按模板的「星期几重复 / 指定日期 + 时间」生成排课，生成前可逐条调整与删除。'),
                 ],
               )
             : ListView(
@@ -294,7 +294,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: preview.isEmpty
-                        ? const EmptyHint('没有符合模板星期设置的课程')
+                        ? const EmptyHint('没有符合模板排课日期的课程')
                         : Column(
                             children: preview.map((l) {
                               final d = DateUtilsX.parseDate(l.date);

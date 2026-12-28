@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
@@ -119,6 +120,10 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
         ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
     final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
     final studentMap = {for (final s in students) s.id: s.name};
+    final groupMap = {
+      for (final g in ref.watch(groupsProvider).value ?? const <AppGroup>[])
+        g.id: g.name
+    };
     final selectedDate = DateUtilsX.parseDate(_dateKey);
     final selectedDateLabel =
         '${DateUtilsX.monthLabel(selectedDate)}${selectedDate.day}日 周${DateUtilsX.weekdayLabel(selectedDate.weekday)}';
@@ -188,7 +193,8 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                                                 fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${t.weekdaysText} · ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
+                                          '${t.groupId == null || groupMap[t.groupId] == null ? '' : '${groupMap[t.groupId]} · '}'
+                                          '${t.repeatModeLabel}：${t.scheduleText} · ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
                                           style: const TextStyle(
                                               fontSize: 12,
                                               color: AppColors.sub),

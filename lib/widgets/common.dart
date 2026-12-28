@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 
@@ -446,6 +447,169 @@ class ChipToggle extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+const String kUngroupedGroup = '__ungrouped__';
+
+bool matchesGroupFilter(String? groupId, String selectedGroup) {
+  if (selectedGroup.isEmpty) return true;
+  if (selectedGroup == kUngroupedGroup) {
+    return groupId == null || groupId.isEmpty;
+  }
+  return groupId == selectedGroup;
+}
+
+class GroupTag extends StatelessWidget {
+  final String label;
+
+  const GroupTag(this.label, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 110),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+              fontSize: 10.5, fontWeight: FontWeight.w600,
+              color: AppColors.primaryDark),
+        ),
+      ),
+    );
+  }
+}
+
+class GroupFilterBar extends StatelessWidget {
+  final List<AppGroup> groups;
+  final bool hasUngrouped;
+  final String selected;
+  final ValueChanged<String>? onChanged;
+
+  const GroupFilterBar({
+    super.key,
+    required this.groups,
+    required this.hasUngrouped,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Wrap(
+        spacing: 7,
+        runSpacing: 7,
+        children: [
+          ChipToggle(
+            label: '全部',
+            selected: selected.isEmpty,
+            onTap: () => onChanged?.call(''),
+          ),
+          ...groups.map((g) => ChipToggle(
+                label: g.name,
+                selected: selected == g.id,
+                onTap: () => onChanged?.call(g.id),
+              )),
+          if (hasUngrouped)
+            ChipToggle(
+              label: '未分组',
+              selected: selected == kUngroupedGroup,
+              onTap: () => onChanged?.call(kUngroupedGroup),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class GroupSectionHeader extends StatelessWidget {
+  final String title;
+  final int count;
+  final String unit;
+
+  const GroupSectionHeader({
+    super.key,
+    required this.title,
+    required this.count,
+    this.unit = '项',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink)),
+          const Spacer(),
+          Text('$count $unit',
+              style: const TextStyle(fontSize: 11.5, color: AppColors.sub)),
+        ],
+      ),
+    );
+  }
+}
+
+class GroupPicker extends StatelessWidget {
+  final String? groupId;
+  final List<AppGroup> groups;
+  final ValueChanged<String?>? onChanged;
+
+  const GroupPicker({
+    super.key,
+    required this.groupId,
+    required this.groups,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = groupId ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const FieldLabel('分组'),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            ChipToggle(
+              label: '未分组',
+              selected: selected.isEmpty,
+              onTap: () => onChanged?.call(null),
+            ),
+            ...groups.map((g) => ChipToggle(
+                  label: g.name,
+                  selected: selected == g.id,
+                  onTap: () =>
+                      onChanged?.call(selected == g.id ? null : g.id),
+                )),
+          ],
+        ),
+        const SizedBox(height: 14),
+      ],
     );
   }
 }
