@@ -1,6 +1,7 @@
 import 'package:paike_assistant/data/app_database.dart';
 import 'package:paike_assistant/data/seed_data.dart';
 import 'package:paike_assistant/models/app_group.dart';
+import 'package:paike_assistant/models/countdown_event.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
@@ -368,6 +369,24 @@ class AppRepository {
     await softDeleteTemplate(templateId);
   }
 
+  // ---------- Countdowns ----------
+  Future<List<CountdownEvent>> getCountdowns() async {
+    final db = await _db.database;
+    final rows = await db.query('countdowns', orderBy: 'target_date ASC, target_time ASC');
+    return rows.map(CountdownEvent.fromMap).toList();
+  }
+
+  Future<void> saveCountdown(CountdownEvent event) async {
+    final db = await _db.database;
+    await db.insert('countdowns', event.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> deleteCountdown(String id) async {
+    final db = await _db.database;
+    await db.delete('countdowns', where: 'id = ?', whereArgs: [id]);
+  }
+
   // ---------- Backup ----------
   Future<Map<String, Object?>> exportSnapshot() async {
     final db = await _db.database;
@@ -378,6 +397,7 @@ class AppRepository {
       'students': await db.query('students'),
       'templates': await db.query('templates'),
       'lessons': await db.query('lessons'),
+      'countdowns': await db.query('countdowns'),
     };
   }
 
@@ -423,12 +443,18 @@ class AppRepository {
       row.remove('group_name');
     }
 
+    final countdowns = (snapshot['countdowns'] as List<dynamic>? ?? [])
+        .map((e) => CountdownEvent.fromMap(Map<String, Object?>.from(e as Map)))
+        .toList();
+    final restoreCountdowns = snapshot.containsKey('countdowns');
+
     final db = await _db.database;
     await db.transaction((txn) async {
       await txn.delete('lessons');
       await txn.delete('templates');
       await txn.delete('students');
       await txn.delete('groups');
+      if (restoreCountdowns) await txn.delete('countdowns');
       final batch = txn.batch();
       for (final g in groups) {
         batch.insert('groups', g.toMap());
@@ -441,6 +467,11 @@ class AppRepository {
       }
       for (final l in lessons) {
         batch.insert('lessons', l.toMap());
+      }
+      if (restoreCountdowns) {
+        for (final c in countdowns) {
+          batch.insert('countdowns', c.toMap());
+        }
       }
       await batch.commit(noResult: true);
     });

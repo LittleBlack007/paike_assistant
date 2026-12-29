@@ -17,7 +17,7 @@ class AppDatabase {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'paike_assistant.db'),
-      version: 4,
+      version: 5,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = OFF'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -70,6 +70,22 @@ class AppDatabase {
               (SELECT id FROM groups WHERE groups.name = templates.group_name)
             WHERE group_name IS NOT NULL AND group_name != ''
           ''');
+        }
+        if (oldVersion < 5) {
+          await db.execute('''
+            CREATE TABLE countdowns (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              target_date TEXT NOT NULL,
+              target_time TEXT NOT NULL DEFAULT '',
+              note TEXT NOT NULL DEFAULT '',
+              color TEXT NOT NULL DEFAULT '#4F6EF7',
+              pin_to_widget INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('CREATE INDEX idx_countdowns_date ON countdowns(target_date)');
         }
       },
       onCreate: (db, version) async {
@@ -130,6 +146,20 @@ class AppDatabase {
         ''');
         await db.execute('CREATE INDEX idx_lessons_date ON lessons(date)');
         await db.execute('CREATE INDEX idx_lessons_template ON lessons(template_id)');
+        await db.execute('''
+          CREATE TABLE countdowns (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            target_date TEXT NOT NULL,
+            target_time TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            color TEXT NOT NULL DEFAULT '#4F6EF7',
+            pin_to_widget INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          )
+        ''');
+        await db.execute('CREATE INDEX idx_countdowns_date ON countdowns(target_date)');
       },
     );
   }

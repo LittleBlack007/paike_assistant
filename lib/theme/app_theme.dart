@@ -49,6 +49,7 @@ class AppColors {
 class AppIcons {
   static const back = CupertinoIcons.chevron_back;
   static const forward = CupertinoIcons.chevron_forward;
+  static const chevronDown = CupertinoIcons.chevron_down;
   static const close = CupertinoIcons.xmark;
   static const add = CupertinoIcons.plus;
   static const addCircle = CupertinoIcons.plus_circle;
@@ -64,6 +65,7 @@ class AppIcons {
   static const copy = CupertinoIcons.doc_on_doc;
   static const filter = CupertinoIcons.line_horizontal_3_decrease;
   static const checkCircle = CupertinoIcons.checkmark_circle_fill;
+  static const checkMark = CupertinoIcons.check_mark;
   static const radio = CupertinoIcons.circle;
   static const folder = CupertinoIcons.folder;
   static const edit = CupertinoIcons.pencil_outline;

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paike_assistant/models/countdown_event.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
+import 'package:paike_assistant/services/holiday_service.dart';
 import 'package:paike_assistant/state/app_providers.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
@@ -92,6 +94,110 @@ class CalendarScreen extends ConsumerWidget {
     );
   }
 
+  void _openMonthPicker(
+      BuildContext context, WidgetRef ref, DateTime month) {
+    var year = month.year;
+    final now = DateTime.now();
+    showAppBottomSheet(
+      context,
+      title: '选择月份',
+      child: StatefulBuilder(
+        builder: (ctx, setState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(AppIcons.back, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: year <= 2000
+                        ? null
+                        : () => setState(() => year--),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        '$year年',
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(AppIcons.forward, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: year >= 2100
+                        ? null
+                        : () => setState(() => year++),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      ref.read(selectedMonthProvider.notifier).state =
+                          DateUtilsX.monthOf(now);
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text(
+                      '本月',
+                      style:
+                          TextStyle(fontSize: 13, color: AppColors.primary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 12,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.4,
+                ),
+                itemBuilder: (context, index) {
+                  final m = index + 1;
+                  final selected = year == month.year && m == month.month;
+                  final isCurrent = year == now.year && m == now.month;
+                  return Material(
+                    color: selected
+                        ? AppColors.primary
+                        : (isCurrent
+                            ? AppColors.primaryLight
+                            : const Color(0x80FFFFFF)),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        ref.read(selectedMonthProvider.notifier).state =
+                            DateTime(year, m, 1);
+                        Navigator.pop(ctx);
+                      },
+                      child: Center(
+                        child: Text(
+                          '$m月',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected ? Colors.white : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(selectedMonthProvider);
@@ -99,7 +205,9 @@ class CalendarScreen extends ConsumerWidget {
     final lessonsAsync = ref.watch(lessonsProvider(monthKey));
     final templatesAsync = ref.watch(templatesProvider);
     final studentsAsync = ref.watch(allStudentsProvider);
+    final countdownsAsync = ref.watch(countdownsProvider);
     final filterIds = ref.watch(courseFilterProvider);
+    final nextHoliday = HolidayService.nextHoliday();
 
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
@@ -121,6 +229,11 @@ class CalendarScreen extends ConsumerWidget {
             tooltip: '添加课程',
             onPressed: () => context.push('/calendar/add'),
             icon: const Icon(AppIcons.addCircle),
+          ),
+          IconButton(
+            tooltip: '倒计时日程',
+            onPressed: () => context.push('/calendar/countdowns'),
+            icon: const Icon(AppIcons.clock),
           ),
           IconButton(
             tooltip: '月度统计',
@@ -146,10 +259,26 @@ class CalendarScreen extends ConsumerWidget {
                           .read(selectedMonthProvider.notifier)
                           .state = DateUtilsX.addMonths(month, -1),
                     ),
-                    Text(
-                      DateUtilsX.monthLabel(month),
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800),
+                    InkWell(
+                      onTap: () => _openMonthPicker(context, ref, month),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              DateUtilsX.monthLabel(month),
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(width: 3),
+                            const Icon(AppIcons.chevronDown,
+                                size: 15, color: AppColors.sub),
+                          ],
+                        ),
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(AppIcons.forward, size: 22),
@@ -160,46 +289,59 @@ class CalendarScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                InkWell(
-                  onTap: () => context.push('/stats'),
-                  child: Text(
-                    '本月 ${visibleLessons.length} 节课',
-                    style: const TextStyle(fontSize: 12, color: AppColors.sub),
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    InkWell(
+                      onTap: () => context.push('/stats'),
+                      child: Text(
+                        '本月 ${visibleLessons.length} 节课',
+                        style:
+                            const TextStyle(fontSize: 12, color: AppColors.sub),
+                      ),
+                    ),
+                    if (nextHoliday != null)
+                      InkWell(
+                        onTap: () => context.push(
+                          '/calendar/day?date=${DateUtilsX.dateKey(nextHoliday.date)}',
+                        ),
+                        child: Text(
+                          nextHoliday.daysUntil(DateTime.now()) == 0
+                              ? '今天 ${nextHoliday.name}'
+                              : '距离${nextHoliday.shortName} 剩${nextHoliday.daysUntil(DateTime.now())}天',
+                          style: const TextStyle(
+                              fontSize: 10.5, color: AppColors.red),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(
-                  child: AppButton(
-                    text: '批量排课',
-                    icon: AppIcons.addCircle,
-                    height: 36,
-                    onPressed: () => context.push('/calendar/batch'),
-                  ),
+                AppButton(
+                  text: '批量排课',
+                  icon: AppIcons.addCircle,
+                  compact: true,
+                  onPressed: () => context.push('/calendar/batch'),
                 ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: AppButton(
-                    text: '复制上月',
-                    icon: AppIcons.copy,
-                    style: AppButtonStyle.outline,
-                    height: 36,
-                    onPressed: () => context.push('/calendar/copy'),
-                  ),
+                AppButton(
+                  text: '复制上月',
+                  icon: AppIcons.copy,
+                  style: AppButtonStyle.outline,
+                  compact: true,
+                  onPressed: () => context.push('/calendar/copy'),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: AppButton(
-                    text:
-                        filterIds.isEmpty ? '筛选课程' : '筛选(${filterIds.length})',
-                    icon: AppIcons.filter,
-                    style: AppButtonStyle.ghost,
-                    height: 36,
-                    onPressed: () => _openFilter(context, ref, templates),
-                  ),
+                const Spacer(),
+                AppButton(
+                  text:
+                      filterIds.isEmpty ? '筛选课程' : '筛选(${filterIds.length})',
+                  icon: AppIcons.filter,
+                  style: AppButtonStyle.ghost,
+                  compact: true,
+                  onPressed: () => _openFilter(context, ref, templates),
                 ),
               ],
             ),
@@ -214,6 +356,10 @@ class CalendarScreen extends ConsumerWidget {
                 month: month,
                 lessons: lessons,
                 studentNames: studentNames,
+                countdownMarks: {
+                  for (final c in countdownsAsync.value ?? <CountdownEvent>[])
+                    c.targetDate: c.colorValue,
+                },
                 filterTemplateIds: filterIds,
                 onDayTap: (day) => context
                     .push('/calendar/day?date=${DateUtilsX.dateKey(day)}'),
@@ -245,7 +391,7 @@ class CalendarScreen extends ConsumerWidget {
               }).toList(),
             ),
             const SizedBox(height: 8),
-            const NoteCard('日历中显示课程名与学生姓名；点击日期查看当日完整课表并添加课程，长按课程块可快捷删除。'),
+            const NoteCard('日历中显示农历、节假日与课程名；点击日期查看当日完整课表并添加课程，长按课程块可快捷删除。'),
           ],
         ),
       ),

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paike_assistant/models/countdown_event.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
+import 'package:paike_assistant/services/holiday_service.dart';
 import 'package:paike_assistant/state/app_providers.dart';
+import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:paike_assistant/widgets/common.dart';
 import 'package:paike_assistant/widgets/lesson_tile.dart';
@@ -34,6 +37,10 @@ class DayLessonsScreen extends ConsumerWidget {
         ref.watch(lessonsProvider(DateUtilsX.monthKey(date))).value ??
             const <Lesson>[];
     final studentsAsync = ref.watch(allStudentsProvider);
+    final countdowns = (ref.watch(countdownsProvider).value ??
+            const <CountdownEvent>[])
+        .where((c) => c.targetDate == key)
+        .toList();
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
     };
@@ -71,6 +78,34 @@ class DayLessonsScreen extends ConsumerWidget {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, left: 2),
+              child: Text(
+                HolidayService.daySubtitle(date),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: HolidayService.holidayOn(date) != null
+                      ? AppColors.red
+                      : AppColors.sub,
+                ),
+              ),
+            ),
+            for (final event in countdowns)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, left: 2),
+                child: Row(
+                  children: [
+                    Icon(AppIcons.clock,
+                        size: 15, color: event.colorValue),
+                    const SizedBox(width: 6),
+                    Text('${event.title} · ${event.countdownText(date)}',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: event.colorValue)),
+                  ],
+                ),
+              ),
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Column(

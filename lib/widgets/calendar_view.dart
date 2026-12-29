@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:paike_assistant/models/lesson.dart';
+import 'package:paike_assistant/services/holiday_service.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 
@@ -7,6 +8,7 @@ class CalendarView extends StatelessWidget {
   final DateTime month;
   final List<Lesson> lessons;
   final Map<String, String> studentNames;
+  final Map<String, Color> countdownMarks;
   final List<String> filterTemplateIds;
   final ValueChanged<DateTime> onDayTap;
   final ValueChanged<Lesson> onLessonLongPress;
@@ -16,6 +18,7 @@ class CalendarView extends StatelessWidget {
     required this.month,
     required this.lessons,
     this.studentNames = const {},
+    this.countdownMarks = const {},
     required this.filterTemplateIds,
     required this.onDayTap,
     required this.onLessonLongPress,
@@ -73,6 +76,9 @@ class CalendarView extends StatelessWidget {
               final day = days[index];
               final inMonth = DateUtilsX.monthKey(day) == monthKey;
               final isToday = DateUtilsX.sameDay(day, today);
+              final holiday = HolidayService.holidayOn(day);
+              final shortLabel =
+                  holiday?.shortName ?? HolidayService.lunarLabel(day);
               final dayLessons =
                   byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
               final maxShow = dayLessons.length > 2 ? 2 : dayLessons.length;
@@ -85,23 +91,70 @@ class CalendarView extends StatelessWidget {
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: isToday ? AppColors.primary : Colors.transparent,
-                        width: isToday ? 1.2 : 1,
-                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              alignment: Alignment.center,
+                              decoration: isToday
+                                  ? BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(9),
+                                    )
+                                  : null,
+                              child: Text(
+                                '${day.day}',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isToday
+                                      ? Colors.white
+                                      : (holiday != null
+                                          ? AppColors.red
+                                          : AppColors.ink),
+                                ),
+                              ),
+                            ),
+                            if (countdownMarks.containsKey(
+                                DateUtilsX.dateKey(day)))
+                              Positioned(
+                                right: -2,
+                                top: -2,
+                                child: Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: countdownMarks[
+                                        DateUtilsX.dateKey(day)],
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: Colors.white, width: 1),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                         Padding(
-                          padding: const EdgeInsets.only(left: 2, bottom: 2),
+                          padding: const EdgeInsets.only(
+                              left: 1, top: 2, bottom: 3),
                           child: Text(
-                            '${day.day}',
+                            shortLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  isToday ? AppColors.primary : AppColors.ink,
+                              fontSize: 10,
+                              fontWeight: holiday != null
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: holiday != null
+                                  ? AppColors.red
+                                  : AppColors.sub,
                             ),
                           ),
                         ),

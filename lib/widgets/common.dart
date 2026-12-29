@@ -53,6 +53,7 @@ class AppButton extends StatelessWidget {
   final bool block;
   final IconData? icon;
   final double height;
+  final bool compact;
 
   const AppButton({
     super.key,
@@ -62,6 +63,7 @@ class AppButton extends StatelessWidget {
     this.block = false,
     this.icon,
     this.height = 40,
+    this.compact = false,
   });
 
   @override
@@ -85,15 +87,19 @@ class AppButton extends StatelessWidget {
     final label = Text(
       text,
       style: TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w600, color: foreground),
+          fontSize: compact ? 12 : 13,
+          fontWeight: FontWeight.w600,
+          color: foreground),
     );
     final buttonStyle = TextButton.styleFrom(
       foregroundColor: foreground,
       backgroundColor: background,
       side: side,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(compact ? 9 : 12)),
       minimumSize: Size.zero,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      tapTargetSize: compact ? MaterialTapTargetSize.shrinkWrap : null,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
     );
     final button = icon == null
         ? TextButton(
@@ -103,14 +109,14 @@ class AppButton extends StatelessWidget {
           )
         : TextButton.icon(
             onPressed: onPressed,
-            icon: Icon(icon, size: 16),
+            icon: Icon(icon, size: compact ? 14 : 16),
             label: label,
             style: buttonStyle,
           );
 
     return SizedBox(
       width: block ? double.infinity : null,
-      height: height,
+      height: compact ? 30 : height,
       child: button,
     );
   }

@@ -3,9 +3,11 @@ import 'package:paike_assistant/data/app_database.dart';
 import 'package:paike_assistant/data/app_repository.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/app_settings.dart';
+import 'package:paike_assistant/models/countdown_event.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
+import 'package:paike_assistant/services/widget_bridge.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +32,8 @@ final allLessonsProvider = FutureProvider<List<Lesson>>(
     (ref) => ref.watch(repositoryProvider).getAllLessons());
 final lessonProvider = FutureProvider.family<Lesson?, String>(
     (ref, id) => ref.watch(repositoryProvider).getLesson(id));
+final countdownsProvider = FutureProvider<List<CountdownEvent>>(
+    (ref) => ref.watch(repositoryProvider).getCountdowns());
 
 final selectedMonthProvider =
     StateProvider<DateTime>((ref) => DateUtilsX.monthOf(DateTime.now()));
@@ -112,6 +116,10 @@ void refreshData(WidgetRef ref) {
   ref.invalidate(allTemplatesProvider);
   ref.invalidate(lessonsProvider);
   ref.invalidate(allLessonsProvider);
+  ref.invalidate(countdownsProvider);
+  ref.read(repositoryProvider).getCountdowns().then(
+        (events) => WidgetBridge.syncHolidayCountdown(countdowns: events),
+      ).catchError((Object _) {});
 }
 
 void refreshLesson(WidgetRef ref, String id) {

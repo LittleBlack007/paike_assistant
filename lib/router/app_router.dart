@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/screens/batch_schedule_screen.dart';
 import 'package:paike_assistant/screens/calendar_screen.dart';
+import 'package:paike_assistant/screens/countdowns_screen.dart';
 import 'package:paike_assistant/screens/copy_last_month_screen.dart';
 import 'package:paike_assistant/screens/day_lessons_screen.dart';
 import 'package:paike_assistant/screens/groups_screen.dart';
@@ -56,6 +57,10 @@ final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
                   GoRoute(
                     path: 'copy',
                     builder: (context, state) => const CopyLastMonthScreen(),
+                  ),
+                  GoRoute(
+                    path: 'countdowns',
+                    builder: (context, state) => const CountdownsScreen(),
                   ),
                 ],
               ),
