@@ -1,4 +1,8 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
@@ -20,16 +24,22 @@ class AppNavBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      automaticallyImplyLeading: false,
-      leading: onBack == null
-          ? const SizedBox.shrink()
-          : IconButton(
-              icon: const Icon(Icons.chevron_left, size: 26),
-              onPressed: onBack,
-            ),
-      title: Text(title),
-      actions: actions ?? const [SizedBox(width: 8)],
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: Colors.white.withValues(alpha: 0.62),
+          leading: onBack == null
+              ? const SizedBox.shrink()
+              : IconButton(
+                  icon: const Icon(Icons.chevron_left, size: 26),
+                  onPressed: onBack,
+                ),
+          title: Text(title),
+          actions: actions ?? const [SizedBox(width: 8)],
+        ),
+      ),
     );
   }
 }
@@ -64,34 +74,44 @@ class AppButton extends StatelessWidget {
     };
     final background = switch (style) {
       AppButtonStyle.primary => AppColors.primary,
-      AppButtonStyle.outline => Colors.white,
-      AppButtonStyle.ghost => const Color(0xFFEEF0F6),
+      AppButtonStyle.outline => AppColors.glassSurface,
+      AppButtonStyle.ghost => const Color(0x80FFFFFF),
       AppButtonStyle.danger => AppColors.red,
     };
     final side = style == AppButtonStyle.outline
         ? const BorderSide(color: AppColors.primary)
         : BorderSide.none;
 
+    final label = Text(
+      text,
+      style: TextStyle(
+          fontSize: 13, fontWeight: FontWeight.w600, color: foreground),
+    );
+    final buttonStyle = TextButton.styleFrom(
+      foregroundColor: foreground,
+      backgroundColor: background,
+      side: side,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      minimumSize: Size.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+    );
+    final button = icon == null
+        ? TextButton(
+            onPressed: onPressed,
+            style: buttonStyle,
+            child: label,
+          )
+        : TextButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon, size: 16),
+            label: label,
+            style: buttonStyle,
+          );
+
     return SizedBox(
       width: block ? double.infinity : null,
       height: height,
-      child: TextButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon ?? Icons.check, size: 16),
-        label: Text(
-          text,
-          style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600, color: foreground),
-        ),
-        style: TextButton.styleFrom(
-          foregroundColor: foreground,
-          backgroundColor: background,
-          side: side,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-        ),
-      ),
+      child: button,
     );
   }
 }
@@ -108,24 +128,45 @@ class SectionCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.leftBorder,
-    this.fill = Colors.white,
+    this.fill = AppColors.glassSurface,
     this.rounded = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final radius = rounded ? BorderRadius.circular(16) : BorderRadius.zero;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
-      padding: padding,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: rounded ? BorderRadius.circular(12) : BorderRadius.zero,
-        border: leftBorder == null
-            ? null
-            : Border(left: BorderSide(color: leftBorder!, width: 4)),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: radius,
+              border: leftBorder == null
+                  ? Border.all(color: AppColors.glassBorder)
+                  : Border(
+                      left: BorderSide(color: leftBorder!, width: 4),
+                      top: const BorderSide(color: AppColors.glassBorder),
+                      right: const BorderSide(color: AppColors.glassBorder),
+                      bottom: const BorderSide(color: AppColors.glassBorder),
+                    ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x10000000),
+                  blurRadius: 20,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: child,
+          ),
+        ),
       ),
-      child: child,
     );
   }
 }
@@ -212,10 +253,25 @@ class TimeField extends StatelessWidget {
   });
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showTimePicker(
+    final initial = DateUtilsX.parseTimeOfDay(value);
+    final picked = await showCupertinoModalPopup<TimeOfDay>(
       context: context,
-      initialTime: DateUtilsX.parseTimeOfDay(value),
-      helpText: '选择$label',
+      builder: (ctx) {
+        var selected = initial;
+        return _CupertinoPickerSheet(
+          title: '选择$label',
+          onCancel: () => Navigator.pop(ctx),
+          onDone: () => Navigator.pop(ctx, selected),
+          child: CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.time,
+            initialDateTime: DateTime(2000, 1, 1, initial.hour, initial.minute),
+            use24hFormat: true,
+            onDateTimeChanged: (date) {
+              selected = TimeOfDay.fromDateTime(date);
+            },
+          ),
+        );
+      },
     );
     if (picked != null && context.mounted) {
       onChanged(DateUtilsX.formatTimeOfDay(picked));
@@ -262,12 +318,23 @@ class DateField extends StatelessWidget {
   });
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showDatePicker(
+    final picked = await showCupertinoModalPopup<DateTime>(
       context: context,
-      initialDate: value,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      helpText: '选择$label',
+      builder: (ctx) {
+        var selected = value;
+        return _CupertinoPickerSheet(
+          title: '选择$label',
+          onCancel: () => Navigator.pop(ctx),
+          onDone: () => Navigator.pop(ctx, selected),
+          child: CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.date,
+            initialDateTime: value,
+            minimumDate: DateTime(2020),
+            maximumDate: DateTime(2100),
+            onDateTimeChanged: (date) => selected = date,
+          ),
+        );
+      },
     );
     if (picked != null && context.mounted) {
       onChanged(picked);
@@ -300,6 +367,62 @@ class DateField extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CupertinoPickerSheet extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final VoidCallback onCancel;
+  final VoidCallback onDone;
+
+  const _CupertinoPickerSheet({
+    required this.title,
+    required this.child,
+    required this.onCancel,
+    required this.onDone,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 330,
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+      color: CupertinoColors.systemBackground.resolveFrom(context),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  onPressed: onCancel,
+                  child: const Text('取消'),
+                ),
+                Expanded(
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  onPressed: onDone,
+                  child: const Text('完成',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: child),
         ],
       ),
     );
@@ -404,6 +527,8 @@ class _SwipeDeleteRowState extends State<SwipeDeleteRow>
                   ),
                 );
               },
+              // Keep the closed row opaque so the delete action does not tint
+              // the trailing edge of every list item pink.
               child: Material(color: Colors.white, child: widget.child),
             ),
           ],
@@ -435,7 +560,7 @@ class ChipToggle extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? active : Colors.white,
+          color: selected ? active : AppColors.glassSurface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? active : AppColors.line),
         ),
@@ -481,7 +606,8 @@ class GroupTag extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-              fontSize: 10.5, fontWeight: FontWeight.w600,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
               color: AppColors.primaryDark),
         ),
       ),
@@ -562,7 +688,9 @@ class GroupSectionHeader extends StatelessWidget {
           const SizedBox(width: 7),
           Text(title,
               style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink)),
           const Spacer(),
           Text('$count $unit',
               style: const TextStyle(fontSize: 11.5, color: AppColors.sub)),
@@ -603,8 +731,7 @@ class GroupPicker extends StatelessWidget {
             ...groups.map((g) => ChipToggle(
                   label: g.name,
                   selected: selected == g.id,
-                  onTap: () =>
-                      onChanged?.call(selected == g.id ? null : g.id),
+                  onTap: () => onChanged?.call(selected == g.id ? null : g.id),
                 )),
           ],
         ),
@@ -620,21 +747,38 @@ class NoteCard extends StatelessWidget {
   final Color foreground;
 
   const NoteCard(this.text,
-      {super.key, this.fill = Colors.white, this.foreground = AppColors.sub});
+      {super.key,
+      this.fill = AppColors.glassSurface,
+      this.foreground = AppColors.sub});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 6, bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: fill,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.line),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.glassBorder),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A000000),
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Text(text,
+                style: TextStyle(fontSize: 12, color: foreground, height: 1.5)),
+          ),
+        ),
       ),
-      child: Text(text,
-          style: TextStyle(fontSize: 12, color: foreground, height: 1.5)),
     );
   }
 }
@@ -667,6 +811,14 @@ void showToast(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
+void popOrGo(BuildContext context, String fallback) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(fallback);
+  }
+}
+
 Future<bool> showConfirm(
   BuildContext context, {
   required String title,
@@ -674,28 +826,23 @@ Future<bool> showConfirm(
   String confirmText = '确定',
   bool danger = false,
 }) async {
-  final ok = await showDialog<bool>(
+  final ok = await showCupertinoDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      content: Text(message,
-          style: const TextStyle(
-              fontSize: 13.5, color: AppColors.sub, height: 1.5)),
+    builder: (ctx) => CupertinoAlertDialog(
+      title: Text(title),
+      content: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(message),
+      ),
       actions: [
-        TextButton(
+        CupertinoDialogAction(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('取消', style: TextStyle(color: AppColors.sub)),
+          child: const Text('取消'),
         ),
-        TextButton(
+        CupertinoDialogAction(
+          isDestructiveAction: danger,
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(
-            confirmText,
-            style: TextStyle(
-              color: danger ? AppColors.red : AppColors.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: Text(confirmText),
         ),
       ],
     ),
@@ -710,42 +857,55 @@ Future<T?> showAppBottomSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    enableDrag: true,
+    showDragHandle: true,
+    useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
     ),
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.82),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
+    builder: (ctx) => ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          color: Colors.white.withValues(alpha: 0.86),
+          child: Padding(
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.82),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Text(title,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(title,
+                              style: const TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w700)),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      child: child,
+                    ),
                   ),
                 ],
               ),
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                child: child,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     ),

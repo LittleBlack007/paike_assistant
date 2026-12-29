@@ -28,6 +28,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 
   Future<void> _deleteStudent(Student s) async {
+    final ok = await showConfirm(
+      context,
+      title: '删除学生',
+      message: '删除「${s.name}」后会从学生列表隐藏，历史排课记录仍会保留。',
+      confirmText: '删除',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
     setState(() => _removedIds.add(s.id));
     await ref.read(repositoryProvider).softDeleteStudent(s.id);
     if (!mounted) return;
@@ -52,11 +60,11 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       key: ValueKey('student-${s.id}'),
       onDelete: () => _deleteStudent(s),
       child: InkWell(
-        onTap: () => context.go('/students/form?id=${s.id}'),
+        onTap: () => context.push('/students/form?id=${s.id}'),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: AppColors.glassSurface,
             border: Border(bottom: BorderSide(color: AppColors.line)),
           ),
           child: Row(
@@ -102,7 +110,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(courseName,
-                        style: const TextStyle(fontSize: 12, color: AppColors.sub)),
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.sub)),
                   ],
                 ),
               ),
@@ -118,7 +127,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   @override
   Widget build(BuildContext context) {
     final query = _searchCtrl.text.trim();
-    final students = ref.watch(studentsProvider).value ?? const <Student>[];
+    final studentsAsync = ref.watch(studentsProvider);
+    final students = studentsAsync.value ?? const <Student>[];
     final monthKey = DateUtilsX.monthKey(ref.watch(selectedMonthProvider));
     final monthLessons =
         ref.watch(lessonsProvider(monthKey)).value ?? const <Lesson>[];
@@ -126,6 +136,16 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final templateNames = {for (final t in templates) t.id: t.name};
     final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
     final groupNames = {for (final g in groups) g.id: g.name};
+
+    if (studentsAsync.isLoading && !studentsAsync.hasValue) {
+      return Scaffold(
+        appBar: AppNavBar(
+          title: '学生管理',
+          onBack: () => popOrGo(context, '/calendar'),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     final activeStudents =
         students.where((s) => !_removedIds.contains(s.id)).toList();
@@ -159,28 +179,30 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return Scaffold(
       appBar: AppNavBar(
         title: '学生管理',
-        onBack: () => context.go('/calendar'),
+        onBack: () => popOrGo(context, '/calendar'),
         actions: [
           IconButton(
             icon: const Icon(Icons.category_outlined, size: 21),
             tooltip: '管理分组',
-            onPressed: () => context.go('/students/groups'),
+            onPressed: () => context.push('/students/groups'),
           ),
-          TextButton(
-            onPressed: () => context.go('/students/form'),
-            child: const Text('＋新增', style: TextStyle(fontSize: 13)),
+          IconButton(
+            tooltip: '新增学生',
+            onPressed: () => context.push('/students/form'),
+            icon: const Icon(Icons.person_add_alt_1_outlined),
           ),
         ],
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             TextField(
               controller: _searchCtrl,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
-                hintText: '🔍 搜索学生姓名',
+                hintText: '搜索学生姓名',
                 prefixIcon: Icon(Icons.search, size: 20, color: AppColors.sub),
               ),
             ),
@@ -215,7 +237,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                     ],
                   )),
             const NoteCard(
-                '可在新增/编辑学生时选择分组，右上角文件夹图标可管理分组。从右向左滑动学生行可直接删除；历史排课与统计记录保留，学生仅标记「已移除」。'),
+                '可在新增/编辑学生时选择分组，右上角文件夹图标可管理分组。从右向左滑动学生行并确认删除；历史排课与统计记录保留，学生仅标记「已移除」。'),
           ],
         ),
       ),

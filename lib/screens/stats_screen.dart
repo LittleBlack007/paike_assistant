@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/services/export_service.dart';
 import 'package:paike_assistant/services/schedule_service.dart';
@@ -33,23 +32,38 @@ class StatsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(selectedMonthProvider);
     final monthKey = DateUtilsX.monthKey(month);
+    final allLessonsAsync = ref.watch(allLessonsProvider);
+    final allStudentsAsync = ref.watch(allStudentsProvider);
     final stats = ScheduleService.computeStats(
       monthKey,
-      ref.watch(allLessonsProvider).value ?? const [],
-      ref.watch(allStudentsProvider).value ?? const <Student>[],
+      allLessonsAsync.value ?? const [],
+      allStudentsAsync.value ?? const <Student>[],
     );
     final templates = ref.watch(allTemplatesProvider).value ?? const [];
     final courseColors = {for (final t in templates) t.name: t.color};
     final studentNames = {for (final s in stats.students) s.id: s.name};
-    final maxCourse = stats.byCourse.values.fold<int>(0, (a, b) => a > b ? a : b);
+    final maxCourse =
+        stats.byCourse.values.fold<int>(0, (a, b) => a > b ? a : b);
+
+    if ((allLessonsAsync.isLoading && !allLessonsAsync.hasValue) ||
+        (allStudentsAsync.isLoading && !allStudentsAsync.hasValue)) {
+      return Scaffold(
+        appBar: AppNavBar(
+          title: '月度统计',
+          onBack: () => popOrGo(context, '/calendar'),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       appBar: AppNavBar(
         title: '月度统计',
-        onBack: () => context.go('/calendar'),
+        onBack: () => popOrGo(context, '/calendar'),
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             Row(
@@ -57,15 +71,18 @@ class StatsScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
-                  onPressed: () => ref.read(selectedMonthProvider.notifier).state =
-                      DateUtilsX.addMonths(month, -1),
+                  onPressed: () => ref
+                      .read(selectedMonthProvider.notifier)
+                      .state = DateUtilsX.addMonths(month, -1),
                 ),
                 Text(DateUtilsX.monthLabel(month),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800)),
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
-                  onPressed: () => ref.read(selectedMonthProvider.notifier).state =
-                      DateUtilsX.addMonths(month, 1),
+                  onPressed: () => ref
+                      .read(selectedMonthProvider.notifier)
+                      .state = DateUtilsX.addMonths(month, 1),
                 ),
               ],
             ),
@@ -85,7 +102,8 @@ class StatsScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('按课程统计',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   ...stats.byCourse.entries.map((e) {
                     final colorHex = courseColors[e.key];
@@ -135,15 +153,18 @@ class StatsScreen extends ConsumerWidget {
                   const Padding(
                     padding: EdgeInsets.fromLTRB(14, 14, 14, 6),
                     child: Text('按学生统计',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
                   ),
                   if (stats.byStudent.isEmpty)
                     const EmptyHint('本月暂无上课记录')
                   else
                     ...stats.byStudent.entries.map((e) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           decoration: const BoxDecoration(
-                            border: Border(bottom: BorderSide(color: AppColors.line)),
+                            border: Border(
+                                bottom: BorderSide(color: AppColors.line)),
                           ),
                           child: Row(
                             children: [
@@ -154,14 +175,16 @@ class StatsScreen extends ConsumerWidget {
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: AppColors.primaryLight,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text('${e.value}节',
                                     style: const TextStyle(
-                                        fontSize: 11, color: AppColors.primaryDark)),
+                                        fontSize: 11,
+                                        color: AppColors.primaryDark)),
                               ),
                             ],
                           ),
@@ -207,16 +230,19 @@ class _StatCell extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.glassSurface,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Text(value,
                 style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.sub)),
+            Text(label,
+                style: const TextStyle(fontSize: 11, color: AppColors.sub)),
           ],
         ),
       ),

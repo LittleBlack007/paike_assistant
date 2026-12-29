@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/services/schedule_service.dart';
@@ -13,7 +12,8 @@ class BatchScheduleScreen extends ConsumerStatefulWidget {
   const BatchScheduleScreen({super.key});
 
   @override
-  ConsumerState<BatchScheduleScreen> createState() => _BatchScheduleScreenState();
+  ConsumerState<BatchScheduleScreen> createState() =>
+      _BatchScheduleScreenState();
 }
 
 class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
@@ -29,7 +29,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
   void initState() {
     super.initState();
     _month = ref.read(selectedMonthProvider);
-    final templates = ref.read(templatesProvider).value ?? const <CourseTemplate>[];
+    final templates =
+        ref.read(templatesProvider).value ?? const <CourseTemplate>[];
     if (templates.isNotEmpty) {
       _selectedIds.addAll(templates.map((t) => t.id));
       _initialized = true;
@@ -88,29 +89,39 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
     );
   }
 
-  Future<void> _confirmGenerate(List<Lesson> existing, List<Lesson> preview) async {
+  Future<void> _confirmGenerate(List<Lesson> preview) async {
     if (preview.isEmpty) {
       showToast(context, '没有可生成的课程');
       return;
     }
-    final repo = ref.read(repositoryProvider);
-    if (_policy == ConflictPolicy.overwrite) {
-      final ids = ScheduleService.conflictingExistingIds(existing, preview);
-      await repo.deleteLessonsByIds(ids);
+    for (var i = 0; i < preview.length; i++) {
+      for (var j = i + 1; j < preview.length; j++) {
+        if (ScheduleService.overlaps(preview[i], preview[j])) {
+          showToast(context, '预览中存在时间冲突，请调整后再生成');
+          return;
+        }
+      }
     }
-    await repo.saveLessons(preview);
+    final repo = ref.read(repositoryProvider);
+    await repo.commitBatch(
+      month: DateUtilsX.monthKey(_month),
+      generated: preview,
+      policy: _policy,
+    );
     if (!mounted) return;
     ref.read(selectedMonthProvider.notifier).state = _month;
     refreshData(ref);
     showToast(context, '已生成 ${preview.length} 节排课');
-    context.go('/calendar');
+    popOrGo(context, '/calendar');
   }
 
   @override
   Widget build(BuildContext context) {
-    final templates = ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
-    final lessons = ref.watch(lessonsProvider(DateUtilsX.monthKey(_month))).value ??
-        const <Lesson>[];
+    final templates =
+        ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
+    final lessons =
+        ref.watch(lessonsProvider(DateUtilsX.monthKey(_month))).value ??
+            const <Lesson>[];
 
     if (!_initialized && templates.isNotEmpty) {
       _selectedIds.addAll(templates.map((t) => t.id));
@@ -134,7 +145,9 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
     return Scaffold(
       appBar: AppNavBar(
         title: _step == 1 ? '批量排课 · 选模板' : '批量排课 · 预览',
-        onBack: () => _step == 1 ? context.go('/calendar') : setState(() => _step = 1),
+        onBack: () => _step == 1
+            ? popOrGo(context, '/calendar')
+            : setState(() => _step = 1),
         actions: _step == 1
             ? [
                 TextButton(
@@ -149,13 +162,17 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
       body: SafeArea(
         child: _step == 1
             ? ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
                 children: [
                   SectionCard(
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        const Text('起始月份', style: TextStyle(fontSize: 13, color: AppColors.sub)),
+                        const Text('起始月份',
+                            style:
+                                TextStyle(fontSize: 13, color: AppColors.sub)),
                         const Spacer(),
                         IconButton(
                           icon: const Icon(Icons.chevron_left),
@@ -167,7 +184,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                           }),
                         ),
                         Text(DateUtilsX.monthLabel(_month),
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w700)),
                         IconButton(
                           icon: const Icon(Icons.chevron_right),
                           visualDensity: VisualDensity.compact,
@@ -190,20 +208,26 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                               final checked = _selectedIds.contains(t.id);
                               return InkWell(
                                 onTap: () => setState(
-                                  () => checked ? _selectedIds.remove(t.id) : _selectedIds.add(t.id),
+                                  () => checked
+                                      ? _selectedIds.remove(t.id)
+                                      : _selectedIds.add(t.id),
                                 ),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 12),
                                   decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    border: Border(bottom: BorderSide(color: AppColors.line)),
+                                    color: AppColors.glassSurface,
+                                    border: Border(
+                                        bottom:
+                                            BorderSide(color: AppColors.line)),
                                   ),
                                   child: Row(
                                     children: [
                                       Container(
                                         width: 9,
                                         height: 9,
-                                        margin: const EdgeInsets.only(right: 10),
+                                        margin:
+                                            const EdgeInsets.only(right: 10),
                                         decoration: BoxDecoration(
                                           color: AppColors.fromHex(t.color),
                                           shape: BoxShape.circle,
@@ -211,22 +235,30 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                       ),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(t.name,
                                                 style: const TextStyle(
-                                                    fontSize: 14, fontWeight: FontWeight.w600)),
+                                                    fontSize: 14,
+                                                    fontWeight:
+                                                        FontWeight.w600)),
                                             const SizedBox(height: 2),
                                             Text(
                                                 '${t.repeatModeLabel}：${t.scheduleText} ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
                                                 style: const TextStyle(
-                                                    fontSize: 12, color: AppColors.sub)),
+                                                    fontSize: 12,
+                                                    color: AppColors.sub)),
                                           ],
                                         ),
                                       ),
                                       Icon(
-                                        checked ? Icons.check_circle : Icons.radio_button_unchecked,
-                                        color: checked ? AppColors.primary : AppColors.grey,
+                                        checked
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
+                                        color: checked
+                                            ? AppColors.primary
+                                            : AppColors.grey,
                                         size: 20,
                                       ),
                                     ],
@@ -248,6 +280,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                 ],
               )
             : ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
                 children: [
                   SectionCard(
@@ -258,7 +292,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                         Text(
                           '${DateUtilsX.monthLabel(_month)} 预计生成 ${preview.length} 节课'
                           '${base.conflictCount > 0 ? ' · 发现 ${base.conflictCount} 处冲突' : ''}',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 10),
                         const FieldLabel('与已有课程冲突时'),
@@ -271,7 +306,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                     ? AppButtonStyle.primary
                                     : AppButtonStyle.outline,
                                 height: 34,
-                                onPressed: () => setState(() => _policy = ConflictPolicy.skip),
+                                onPressed: () => setState(
+                                    () => _policy = ConflictPolicy.skip),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -282,8 +318,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                     ? AppButtonStyle.primary
                                     : AppButtonStyle.outline,
                                 height: 34,
-                                onPressed: () =>
-                                    setState(() => _policy = ConflictPolicy.overwrite),
+                                onPressed: () => setState(
+                                    () => _policy = ConflictPolicy.overwrite),
                               ),
                             ),
                           ],
@@ -299,10 +335,13 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                             children: preview.map((l) {
                               final d = DateUtilsX.parseDate(l.date);
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
                                 decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  border: Border(bottom: BorderSide(color: AppColors.line)),
+                                  color: AppColors.glassSurface,
+                                  border: Border(
+                                      bottom:
+                                          BorderSide(color: AppColors.line)),
                                 ),
                                 child: Row(
                                   children: [
@@ -319,24 +358,29 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                       child: InkWell(
                                         onTap: () => _editLesson(l),
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                                 '${d.month}/${d.day} 周${DateUtilsX.weekdayLabel(d.weekday)} ${l.name}',
                                                 style: const TextStyle(
-                                                    fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                                    fontSize: 13.5,
+                                                    fontWeight:
+                                                        FontWeight.w600)),
                                             const SizedBox(height: 2),
                                             Text(
                                                 '${l.startTime}–${l.endTime} · ${l.durationMinutes}min'
                                                 '${l.location.isEmpty ? '' : ' · ${l.location}'}',
                                                 style: const TextStyle(
-                                                    fontSize: 12, color: AppColors.sub)),
+                                                    fontSize: 12,
+                                                    color: AppColors.sub)),
                                           ],
                                         ),
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.close, size: 18, color: AppColors.red),
+                                      icon: const Icon(Icons.close,
+                                          size: 18, color: AppColors.red),
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () =>
                                           setState(() => _removedIds.add(l.id)),
@@ -353,7 +397,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                     block: true,
                     onPressed: preview.isEmpty
                         ? null
-                        : () => _confirmGenerate(lessons, preview),
+                        : () => _confirmGenerate(preview),
                   ),
                   const NoteCard('点击预览条目可单独调整开始/结束时间，右侧 × 可逐条删除。'),
                 ],

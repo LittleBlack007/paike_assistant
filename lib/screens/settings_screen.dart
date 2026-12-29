@@ -14,7 +14,8 @@ import 'package:paike_assistant/widgets/common.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _exportData(BuildContext context, WidgetRef ref, bool excel) async {
+  Future<void> _exportData(
+      BuildContext context, WidgetRef ref, bool excel) async {
     final monthKey = DateUtilsX.monthKey(ref.read(selectedMonthProvider));
     final stats = ScheduleService.computeStats(
       monthKey,
@@ -29,7 +30,8 @@ class SettingsScreen extends ConsumerWidget {
     await ExportService.shareFile(path);
   }
 
-  Future<void> _editProfile(BuildContext context, WidgetRef ref, String name, String org) async {
+  Future<void> _editProfile(
+      BuildContext context, WidgetRef ref, String name, String org) async {
     final nameCtrl = TextEditingController(text: name);
     final orgCtrl = TextEditingController(text: org);
     await showAppBottomSheet(
@@ -62,15 +64,25 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final repo = ref.read(repositoryProvider);
+    final teacherName = settings.teacherName.trim().isEmpty
+        ? '老师'
+        : settings.teacherName.trim();
+    final orgName = settings.orgName.trim().isEmpty
+        ? '点击设置机构 / 身份'
+        : settings.orgName.trim();
+    final reminderLabel = settings.reminderMinutes == 0
+        ? '不提醒'
+        : '课前${settings.reminderMinutes}min';
 
     return Scaffold(
       appBar: const AppNavBar(title: '我的'),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             InkWell(
-              onTap: () => _editProfile(context, ref, settings.teacherName, settings.orgName),
+              onTap: () => _editProfile(context, ref, teacherName, orgName),
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 padding: const EdgeInsets.all(16),
@@ -93,9 +105,11 @@ class SettingsScreen extends ConsumerWidget {
                         shape: BoxShape.circle,
                       ),
                       child: Text(
-                        settings.teacherName.isEmpty ? '师' : settings.teacherName[0],
+                        teacherName.characters.first,
                         style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -103,11 +117,13 @@ class SettingsScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(settings.teacherName,
+                          Text(teacherName,
                               style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white)),
                           const SizedBox(height: 2),
-                          Text(settings.orgName,
+                          Text(orgName,
                               style: const TextStyle(
                                   fontSize: 12, color: Color(0xE6FFFFFF))),
                         ],
@@ -123,8 +139,9 @@ class SettingsScreen extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
               child: Column(
                 children: [
-                  _cell(context, '📊 月度统计', () => context.go('/stats')),
-                  _cell(context, '📤 导出数据（Excel / CSV）', () {
+                  _cell(context, '月度统计', () => context.push('/stats'),
+                      leading: Icons.bar_chart_outlined),
+                  _cell(context, '导出数据（Excel / CSV）', () {
                     showAppBottomSheet(
                       context,
                       title: '导出数据',
@@ -151,8 +168,8 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     );
-                  }),
-                  _cell(context, '💾 本地备份与恢复', () {
+                  }, leading: Icons.file_upload_outlined),
+                  _cell(context, '本地备份与恢复', () {
                     showAppBottomSheet(
                       context,
                       title: '本地备份与恢复',
@@ -163,7 +180,8 @@ class SettingsScreen extends ConsumerWidget {
                             text: '导出全部数据备份（JSON）',
                             block: true,
                             onPressed: () async {
-                              final path = await ExportService.exportBackup(repo);
+                              final path =
+                                  await ExportService.exportBackup(repo);
                               if (!context.mounted) return;
                               Navigator.pop(context);
                               showToast(context, '备份已保存');
@@ -184,67 +202,86 @@ class SettingsScreen extends ConsumerWidget {
                                 danger: true,
                               );
                               if (!ok || !context.mounted) return;
-                              final done = await ExportService.importBackup(repo);
-                              if (!context.mounted) return;
-                              Navigator.pop(context);
-                              if (done) {
-                                refreshData(ref);
-                                showToast(context, '备份已恢复');
+                              try {
+                                final done =
+                                    await ExportService.importBackup(repo);
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                                if (done) {
+                                  refreshData(ref);
+                                  showToast(context, '备份已恢复');
+                                }
+                              } catch (_) {
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                                showToast(context, '备份文件无效或恢复失败');
                               }
                             },
                           ),
-                          const NoteCard('纯本地离线版本，建议定期导出 JSON 备份，防止卸载应用导致数据丢失。'),
+                          const NoteCard(
+                              '纯本地离线版本，建议定期导出 JSON 备份，防止卸载应用导致数据丢失。'),
                         ],
                       ),
                     );
-                  }),
+                  }, leading: Icons.backup_outlined),
                   _cell(
                     context,
-                    '☁️ 云端备份',
+                    '云端备份',
                     () => showToast(context, '当前为本地离线版，云同步将在后续版本开放'),
+                    leading: Icons.cloud_off_outlined,
                     trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0xFFE6F9F1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text('未开放',
-                          style: TextStyle(fontSize: 11, color: AppColors.green)),
+                          style:
+                              TextStyle(fontSize: 11, color: AppColors.green)),
                     ),
                   ),
-                  _cell(context, '🔔 上课提醒', () {
+                  _cell(context, '上课提醒', () {
                     showAppBottomSheet(
                       context,
                       title: '上课提醒（占位）',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [15, 30, 0].map((m) => RadioListTile<int>(
-                              contentPadding: EdgeInsets.zero,
-                              value: m,
-                              groupValue: settings.reminderMinutes,
-                              title: Text(m == 0 ? '不提醒' : '课前 $m 分钟'),
-                              onChanged: (v) async {
-                                if (v == null) return;
-                                await ref.read(settingsProvider.notifier).setReminderMinutes(v);
-                                if (context.mounted) Navigator.pop(context);
-                              },
-                            )).toList(),
+                        children: [15, 30, 0]
+                            .map((m) => RadioListTile<int>(
+                                  contentPadding: EdgeInsets.zero,
+                                  value: m,
+                                  groupValue: settings.reminderMinutes,
+                                  title: Text(m == 0 ? '不提醒' : '课前 $m 分钟'),
+                                  onChanged: (v) async {
+                                    if (v == null) return;
+                                    await ref
+                                        .read(settingsProvider.notifier)
+                                        .setReminderMinutes(v);
+                                    if (context.mounted) Navigator.pop(context);
+                                  },
+                                ))
+                            .toList(),
                       ),
                     );
-                  }, trailing: Text('课前${settings.reminderMinutes}min',
-                      style: const TextStyle(fontSize: 12, color: AppColors.primary))),
-                  _cell(context, '🏫 机构管理（V2）',
-                      () => showToast(context, '机构管理员看板将在 V2 版本开放')),
-                  _cell(context, '📄 关于 / 帮助', () {
+                  },
+                      leading: Icons.notifications_none_outlined,
+                      trailing: Text(reminderLabel,
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.primary))),
+                  _cell(context, '机构管理（V2）',
+                      () => showToast(context, '机构管理员看板将在 V2 版本开放'),
+                      leading: Icons.business_outlined),
+                  _cell(context, '关于 / 帮助', () {
                     showAboutDialog(
                       context: context,
-                      applicationName: '排课助手',
+                      applicationName: '排课',
                       applicationVersion: '1.0.0',
                       children: [
                         const Text('机构老师月度排课记录工具，支持离线录入、批量排课、复制上月与月度统计导出。'),
                       ],
                     );
-                  }),
+                  }, leading: Icons.info_outline),
                 ],
               ),
             ),
@@ -255,17 +292,31 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _cell(BuildContext context, String title, VoidCallback onTap, {Widget? trailing}) {
+  Widget _cell(BuildContext context, String title, VoidCallback onTap,
+      {IconData? leading, Widget? trailing}) {
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppColors.glassSurface,
           border: Border(bottom: BorderSide(color: AppColors.line)),
         ),
         child: Row(
           children: [
+            if (leading != null) ...[
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(leading, size: 18, color: AppColors.primary),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(child: Text(title, style: const TextStyle(fontSize: 14))),
             if (trailing != null) trailing,
             const Icon(Icons.chevron_right, size: 18, color: Color(0xFFC2C7D4)),

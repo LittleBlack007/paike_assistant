@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/student.dart';
@@ -28,7 +27,7 @@ class TemplateFormScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppNavBar(
         title: template == null ? '新增课程模板' : '编辑课程模板',
-        onBack: () => context.go('/templates'),
+        onBack: () => popOrGo(context, '/templates'),
       ),
       body: TemplateForm(
         key: ValueKey(template?.id ?? 'new'),
@@ -166,7 +165,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     if (!mounted) return;
     refreshData(ref);
     showToast(context, _syncThisMonth ? '模板已保存并同步本月排课' : '模板已保存');
-    context.go('/templates');
+    popOrGo(context, '/templates');
   }
 
   Future<void> _delete() async {
@@ -211,7 +210,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     if (!mounted) return;
     refreshData(ref);
     showToast(context, '模板已删除');
-    context.go('/templates');
+    popOrGo(context, '/templates');
   }
 
   Widget _modeTab(String label, bool active, VoidCallback onTap) {
@@ -250,6 +249,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
         children: [
           Expanded(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               children: [
                 SectionCard(
@@ -278,15 +278,13 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                               '按星期几重复',
                               _repeatMode == TemplateRepeatMode.weekly,
                               () => setState(() =>
-                                  _repeatModeValue =
-                                      TemplateRepeatMode.weekly),
+                                  _repeatModeValue = TemplateRepeatMode.weekly),
                             ),
                             _modeTab(
                               '指定某一天',
                               _repeatMode == TemplateRepeatMode.specificDates,
-                              () => setState(() =>
-                                  _repeatModeValue =
-                                      TemplateRepeatMode.specificDates),
+                              () => setState(() => _repeatModeValue =
+                                  TemplateRepeatMode.specificDates),
                             ),
                           ],
                         ),
@@ -353,7 +351,8 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                         Wrap(
                           spacing: 7,
                           runSpacing: 7,
-                          children: (_specificDates.toList()..sort()).map((key) {
+                          children:
+                              (_specificDates.toList()..sort()).map((key) {
                             return ChipToggle(
                               label: '${CourseTemplate.dateLabelOf(key)} ×',
                               selected: true,
@@ -389,7 +388,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                       const SizedBox(height: 8),
                       NoteCard(
                         duration > 0
-                            ? '⏱ 上课时长：$duration 分钟（由开始/结束时间自动计算）'
+                            ? '上课时长：$duration 分钟（由开始/结束时间自动计算）'
                             : '结束时间需晚于开始时间',
                         fill: AppColors.primaryLight,
                         foreground: duration > 0
@@ -465,7 +464,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.glassSurface,
               border: Border(top: BorderSide(color: AppColors.line)),
             ),
             child: Row(

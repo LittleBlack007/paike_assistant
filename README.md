@@ -1,4 +1,4 @@
-# 排课助手 App（Flutter）
+# 排课 App（Flutter）
 
 依据 `产品需求文档（PRD）.docx` 与 `排课助手App交互原型 (1).html` 实现的机构老师月度排课管理工具，覆盖原型全部 12 屏，数据纯本地离线存储（SQLite）。
 ![img_1.png](img_1.png)

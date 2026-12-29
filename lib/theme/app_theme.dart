@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class AppColors {
@@ -13,6 +14,8 @@ class AppColors {
   static const red = Color(0xFFEF5B6B);
   static const violet = Color(0xFF8B5CF6);
   static const grey = Color(0xFFB8BFCC);
+  static const glassSurface = Color(0xCCFFFFFF);
+  static const glassBorder = Color(0xB3FFFFFF);
 
   static const List<Color> palette = [
     primary,
@@ -26,7 +29,8 @@ class AppColors {
   ];
 
   static String hexOf(Color c) {
-    final s = c.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
+    final s =
+        c.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
     return '#$s';
   }
 
@@ -41,7 +45,7 @@ class AppTheme {
   static ThemeData light() {
     final base = ThemeData(
       useMaterial3: true,
-      scaffoldBackgroundColor: AppColors.bg,
+      scaffoldBackgroundColor: Colors.transparent,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -49,43 +53,52 @@ class AppTheme {
         error: AppColors.red,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ink,
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
+        scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
           color: AppColors.ink,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
+      dividerTheme:
+          const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         indicatorColor: AppColors.primaryLight,
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
               fontSize: 11,
-              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
-              color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.sub,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w400,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.sub,
             )),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-              color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.sub,
+              color: states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.sub,
               size: 22,
             )),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        fillColor: const Color(0xB8FFFFFF),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.line),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.line),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -99,8 +112,10 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle:
+              const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -108,6 +123,13 @@ class AppTheme {
         contentTextStyle: const TextStyle(fontSize: 13, color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         behavior: SnackBarBehavior.floating,
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
     );
     return base;

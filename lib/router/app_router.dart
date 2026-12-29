@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/screens/batch_schedule_screen.dart';
@@ -14,12 +17,14 @@ import 'package:paike_assistant/screens/student_form_screen.dart';
 import 'package:paike_assistant/screens/students_screen.dart';
 import 'package:paike_assistant/screens/template_form_screen.dart';
 import 'package:paike_assistant/screens/templates_screen.dart';
+import 'package:paike_assistant/theme/app_theme.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
       initialLocation: '/calendar',
       routes: [
         StatefulShellRoute.indexedStack(
-          builder: (context, state, navigationShell) => AppShell(navigationShell),
+          builder: (context, state, navigationShell) =>
+              AppShell(navigationShell),
           branches: [
             StatefulShellBranch(routes: [
               GoRoute(
@@ -117,17 +122,145 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _AppTabBar(
         selectedIndex: navigationShell.currentIndex,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: '日历'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: '学生'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: '课程'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: '我的'),
-        ],
-        onDestinationSelected: (index) => navigationShell.goBranch(
+        onSelected: (index) => navigationShell.goBranch(
           index,
           initialLocation: index == navigationShell.currentIndex,
+        ),
+      ),
+    );
+  }
+}
+
+class _AppTabItem {
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+
+  const _AppTabItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+  });
+}
+
+class _AppTabBar extends StatelessWidget {
+  static const _items = [
+    _AppTabItem(
+      label: '日历',
+      icon: Icons.calendar_month_outlined,
+      activeIcon: Icons.calendar_month,
+    ),
+    _AppTabItem(
+      label: '学生',
+      icon: Icons.people_outline,
+      activeIcon: Icons.people,
+    ),
+    _AppTabItem(
+      label: '课程',
+      icon: Icons.menu_book_outlined,
+      activeIcon: Icons.menu_book,
+    ),
+    _AppTabItem(
+      label: '我的',
+      icon: Icons.settings_outlined,
+      activeIcon: Icons.settings,
+    ),
+  ];
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  const _AppTabBar({
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Color(0xCFFFFFFF),
+            border: Border(
+              top: BorderSide(color: Color(0xB3FFFFFF), width: 0.5),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x16000000),
+                blurRadius: 18,
+                offset: Offset(0, -4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(top: 4),
+            child: SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  for (var index = 0; index < _items.length; index++)
+                    Expanded(child: _buildItem(context, index, _items[index])),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItem(BuildContext context, int index, _AppTabItem item) {
+    final selected = index == selectedIndex;
+    final color = selected ? AppColors.primary : AppColors.sub;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: Tooltip(
+        message: item.label,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onSelected(index);
+          },
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: animation, child: child),
+                  ),
+                  child: Icon(
+                    selected ? item.activeIcon : item.icon,
+                    key: ValueKey(selected),
+                    size: 23,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 160),
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                  child: Text(item.label),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

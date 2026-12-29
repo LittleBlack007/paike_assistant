@@ -24,10 +24,24 @@ class _PaikeAppState extends ConsumerState<PaikeApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: '排课助手',
+      title: '排课',
       theme: AppTheme.light(),
       routerConfig: ref.watch(appRouterProvider),
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFF8F9FF),
+              Color(0xFFF0F4FF),
+              Color(0xFFF7F3FF),
+            ],
+          ),
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

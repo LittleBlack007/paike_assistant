@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/state/app_providers.dart';
@@ -27,7 +26,7 @@ class StudentFormScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppNavBar(
         title: student == null ? '新增学生' : '编辑学生',
-        onBack: () => context.go('/students'),
+        onBack: () => popOrGo(context, '/students'),
       ),
       body: StudentForm(
         key: ValueKey(student?.id ?? 'new'),
@@ -97,7 +96,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
     if (!mounted) return;
     refreshData(ref);
     showToast(context, '已保存学生信息');
-    context.go('/students');
+    popOrGo(context, '/students');
   }
 
   Future<void> _delete() async {
@@ -113,7 +112,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
     if (!mounted) return;
     refreshData(ref);
     showToast(context, '已删除学生');
-    context.go('/students');
+    popOrGo(context, '/students');
   }
 
   @override
@@ -127,6 +126,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
 
     return SafeArea(
       child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
         children: [
           SectionCard(
@@ -146,7 +146,8 @@ class _StudentFormState extends ConsumerState<StudentForm> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
                       '提示：已存在同名学生「$name」，请确认是否为同一人',
-                      style: const TextStyle(fontSize: 12, color: AppColors.amber),
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.amber),
                     ),
                   ),
                 GroupPicker(

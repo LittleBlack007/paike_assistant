@@ -15,10 +15,12 @@ class AppRepository {
 
   Future<void> seedIfEmpty() async {
     final db = await _db.database;
-    final studentCount =
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM students')) ?? 0;
-    final templateCount =
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM templates')) ?? 0;
+    final studentCount = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT COUNT(*) FROM students')) ??
+        0;
+    final templateCount = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT COUNT(*) FROM templates')) ??
+        0;
     if (studentCount > 0 || templateCount > 0) return;
 
     final students = SeedData.students();
@@ -59,7 +61,10 @@ class AppRepository {
     final db = await _db.database;
     await db.update(
       'groups',
-      {'name': name.trim(), 'updated_at': DateTime.now().millisecondsSinceEpoch},
+      {
+        'name': name.trim(),
+        'updated_at': DateTime.now().millisecondsSinceEpoch
+      },
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -90,13 +95,15 @@ class AppRepository {
 
   Future<Student?> getStudent(String id) async {
     final db = await _db.database;
-    final rows = await db.query('students', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('students', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : Student.fromMap(rows.first);
   }
 
   Future<void> saveStudent(Student s) async {
     final db = await _db.database;
-    await db.insert('students', s.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('students', s.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> softDeleteStudent(String id) async {
@@ -111,7 +118,8 @@ class AppRepository {
   }
 
   // ---------- Templates ----------
-  Future<List<CourseTemplate>> getTemplates({bool includeDeleted = false}) async {
+  Future<List<CourseTemplate>> getTemplates(
+      {bool includeDeleted = false}) async {
     final db = await _db.database;
     final rows = await db.query(
       'templates',
@@ -123,13 +131,15 @@ class AppRepository {
 
   Future<CourseTemplate?> getTemplate(String id) async {
     final db = await _db.database;
-    final rows = await db.query('templates', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('templates', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : CourseTemplate.fromMap(rows.first);
   }
 
   Future<void> saveTemplate(CourseTemplate t) async {
     final db = await _db.database;
-    await db.insert('templates', t.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('templates', t.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> softDeleteTemplate(String id) async {
@@ -174,13 +184,15 @@ class AppRepository {
 
   Future<Lesson?> getLesson(String id) async {
     final db = await _db.database;
-    final rows = await db.query('lessons', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows =
+        await db.query('lessons', where: 'id = ?', whereArgs: [id], limit: 1);
     return rows.isEmpty ? null : Lesson.fromMap(rows.first);
   }
 
   Future<void> saveLesson(Lesson l) async {
     final db = await _db.database;
-    await db.insert('lessons', l.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('lessons', l.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> saveLessons(List<Lesson> lessons) async {
@@ -189,7 +201,8 @@ class AppRepository {
     await db.transaction((txn) async {
       final batch = txn.batch();
       for (final l in lessons) {
-        batch.insert('lessons', l.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+        batch.insert('lessons', l.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });
@@ -217,12 +230,31 @@ class AppRepository {
     required List<Lesson> generated,
     required ConflictPolicy policy,
   }) async {
-    if (policy == ConflictPolicy.overwrite) {
-      final existing = await getLessons(month);
-      final ids = ScheduleService.conflictingExistingIds(existing, generated);
-      await deleteLessonsByIds(ids);
-    }
-    await saveLessons(generated);
+    if (generated.isEmpty) return;
+    final db = await _db.database;
+    await db.transaction((txn) async {
+      if (policy == ConflictPolicy.overwrite) {
+        final rows = await txn.query(
+          'lessons',
+          where: 'date LIKE ?',
+          whereArgs: ['$month-%'],
+        );
+        final existing = rows.map(Lesson.fromMap).toList();
+        final ids = ScheduleService.conflictingExistingIds(existing, generated);
+        for (final id in ids) {
+          await txn.delete('lessons', where: 'id = ?', whereArgs: [id]);
+        }
+      }
+      final batch = txn.batch();
+      for (final lesson in generated) {
+        batch.insert(
+          'lessons',
+          lesson.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<void> commitCopy({
@@ -230,10 +262,23 @@ class AppRepository {
     required List<Lesson> copied,
     required CopyPolicy policy,
   }) async {
-    if (policy == CopyPolicy.overwrite) {
-      await dbDeleteMonth(month);
-    }
-    await saveLessons(copied);
+    final db = await _db.database;
+    await db.transaction((txn) async {
+      if (policy == CopyPolicy.overwrite) {
+        await txn
+            .delete('lessons', where: 'date LIKE ?', whereArgs: ['$month-%']);
+      }
+      if (copied.isEmpty) return;
+      final batch = txn.batch();
+      for (final lesson in copied) {
+        batch.insert(
+          'lessons',
+          lesson.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<void> dbDeleteMonth(String month) async {
@@ -252,34 +297,62 @@ class AppRepository {
     );
     final expectedDates = expected.map((e) => e.date).toSet();
     final staleIds = monthLessons
-        .where((l) => l.templateId == template.id && !expectedDates.contains(l.date))
+        .where((l) =>
+            l.templateId == template.id && !expectedDates.contains(l.date))
         .map((l) => l.id)
         .toList();
-    await deleteLessonsByIds(staleIds);
-    final remaining = monthLessons.where((l) => !staleIds.contains(l.id)).toList();
+    final remaining =
+        monthLessons.where((l) => !staleIds.contains(l.id)).toList();
+    final db = await _db.database;
 
-    for (final candidate in expected) {
-      Lesson? existing;
-      for (final l in remaining) {
-        if (l.templateId == template.id && l.date == candidate.date) {
-          existing = l;
-          break;
+    await db.transaction((txn) async {
+      for (final id in staleIds) {
+        await txn.delete('lessons', where: 'id = ?', whereArgs: [id]);
+      }
+
+      for (final candidate in expected) {
+        Lesson? existing;
+        for (final l in remaining) {
+          if (l.templateId == template.id && l.date == candidate.date) {
+            existing = l;
+            break;
+          }
+        }
+
+        if (existing != null) {
+          // Keep the existing lesson when the edited template would overlap a
+          // different lesson. Updating it unconditionally used to create a
+          // conflict that batch scheduling itself would have rejected.
+          final conflicts = remaining.any(
+            (l) =>
+                l.id != existing!.id && ScheduleService.overlaps(l, candidate),
+          );
+          if (conflicts) continue;
+          final updated = existing.copyWith(
+            name: template.name,
+            startTime: template.startTime,
+            endTime: template.endTime,
+            location: template.location,
+            color: template.color,
+            studentIds: template.defaultStudentIds,
+          );
+          await txn.update(
+            'lessons',
+            updated.toMap(),
+            where: 'id = ?',
+            whereArgs: [updated.id],
+          );
+        } else if (!remaining
+            .any((l) => ScheduleService.overlaps(l, candidate))) {
+          await txn.insert(
+            'lessons',
+            candidate.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          remaining.add(candidate);
         }
       }
-      if (existing != null) {
-        await saveLesson(existing.copyWith(
-          name: template.name,
-          startTime: template.startTime,
-          endTime: template.endTime,
-          location: template.location,
-          color: template.color,
-          studentIds: template.defaultStudentIds,
-        ));
-      } else if (!remaining.any((l) => ScheduleService.overlaps(l, candidate))) {
-        await saveLesson(candidate);
-        remaining.add(candidate);
-      }
-    }
+    });
   }
 
   Future<void> deleteTemplateAndMonthLessons({
@@ -287,7 +360,10 @@ class AppRepository {
     required String month,
   }) async {
     final monthLessons = await getLessons(month);
-    final ids = monthLessons.where((l) => l.templateId == templateId).map((l) => l.id).toList();
+    final ids = monthLessons
+        .where((l) => l.templateId == templateId)
+        .map((l) => l.id)
+        .toList();
     await deleteLessonsByIds(ids);
     await softDeleteTemplate(templateId);
   }

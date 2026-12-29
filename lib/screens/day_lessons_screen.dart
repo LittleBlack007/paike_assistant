@@ -58,7 +58,7 @@ class DayLessonsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppNavBar(
         title: '${DateUtilsX.dayLabel(date)} 课表',
-        onBack: () => context.go('/calendar'),
+        onBack: () => popOrGo(context, '/calendar'),
         actions: [
           TextButton(
             onPressed: () => _pickDate(context, date),
@@ -68,6 +68,7 @@ class DayLessonsScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             ClipRRect(
@@ -80,7 +81,7 @@ class DayLessonsScreen extends ConsumerWidget {
                               lesson: l,
                               studentNames: studentNames,
                               onTap: () =>
-                                  context.go('/calendar/lesson/${l.id}'),
+                                  context.push('/calendar/lesson/${l.id}'),
                               onLongPress: () => delete(l),
                             ))
                         .toList(),
@@ -90,7 +91,7 @@ class DayLessonsScreen extends ConsumerWidget {
             AppButton(
               text: '＋ 添加课程',
               block: true,
-              onPressed: () => context.go('/calendar/add?date=$key'),
+              onPressed: () => context.push('/calendar/add?date=$key'),
             ),
             const NoteCard('点课程进入详情，可改时间/地点、增删学生或整节取消；长按课程可快捷删除。'),
           ],

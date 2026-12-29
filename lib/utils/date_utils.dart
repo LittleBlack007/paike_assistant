@@ -10,7 +10,8 @@ class DateUtilsX {
   static String dayLabel(DateTime d) => '${d.month}月${d.day}日';
 
   static DateTime monthOf(DateTime d) => DateTime(d.year, d.month, 1);
-  static DateTime addMonths(DateTime m, int delta) => DateTime(m.year, m.month + delta, 1);
+  static DateTime addMonths(DateTime m, int delta) =>
+      DateTime(m.year, m.month + delta, 1);
 
   static DateTime parseDate(String key) {
     final p = key.split('-').map(int.parse).toList();
@@ -25,7 +26,8 @@ class DateUtilsX {
   static List<DateTime> gridDays(DateTime month) {
     final first = DateTime(month.year, month.month, 1);
     final start = first.subtract(Duration(days: first.weekday - 1));
-    return List.generate(42, (i) => DateTime(start.year, start.month, start.day + i));
+    return List.generate(
+        42, (i) => DateTime(start.year, start.month, start.day + i));
   }
 
   static final RegExp timeRegex = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
@@ -52,6 +54,17 @@ class DateUtilsX {
 
   static TimeOfDay parseTimeOfDay(String s) {
     final p = s.split(':');
-    return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
+    if (p.length != 2) return const TimeOfDay(hour: 0, minute: 0);
+    final hour = int.tryParse(p[0]);
+    final minute = int.tryParse(p[1]);
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59) {
+      return const TimeOfDay(hour: 0, minute: 0);
+    }
+    return TimeOfDay(hour: hour, minute: minute);
   }
 }

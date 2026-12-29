@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/state/app_providers.dart';
@@ -19,7 +18,7 @@ class LessonDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppNavBar(
         title: '课程详情',
-        onBack: () => context.go('/calendar'),
+        onBack: () => popOrGo(context, '/calendar'),
         actions: [
           TextButton(
             onPressed: () async {
@@ -35,7 +34,7 @@ class LessonDetailScreen extends ConsumerWidget {
               if (!context.mounted) return;
               refreshLesson(ref, lessonId);
               showToast(context, '已删除整节课');
-              context.go('/calendar');
+              popOrGo(context, '/calendar');
             },
             child: const Text('删除',
                 style: TextStyle(fontSize: 13, color: AppColors.red)),
@@ -122,7 +121,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
         DateUtilsX.monthOf(DateUtilsX.parseDate(updated.date));
     refreshLesson(ref, updated.id);
     showToast(context, '已保存课程修改');
-    context.go('/calendar/day?date=${updated.date}');
+    popOrGo(context, '/calendar/day?date=${updated.date}');
   }
 
   void _openStudentPicker(List<Student> students) {
@@ -155,6 +154,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
 
     return SafeArea(
       child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
         children: [
           SectionCard(

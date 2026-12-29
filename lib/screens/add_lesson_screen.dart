@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
@@ -90,7 +89,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
     ref.read(selectedMonthProvider.notifier).state =
         DateUtilsX.monthOf(DateUtilsX.parseDate(key));
     showToast(context, '排课已保存');
-    context.go('/calendar/day?date=$key');
+    popOrGo(context, '/calendar/day?date=$key');
   }
 
   void _openStudentPicker(List<Student> students) {
@@ -132,7 +131,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
       return Scaffold(
         appBar: AppNavBar(
           title: '添加课程 · 选模板',
-          onBack: () => context.go('/calendar/day?date=$_dateKey'),
+          onBack: () => popOrGo(context, '/calendar/day?date=$_dateKey'),
           actions: [
             TextButton(
               onPressed: () => _enterForm(null),
@@ -142,6 +141,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
         ),
         body: SafeArea(
           child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
             children: [
               SectionCard(
@@ -167,7 +167,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 12),
                               decoration: const BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.glassSurface,
                                 border: Border(
                                     bottom: BorderSide(color: AppColors.line)),
                               ),
@@ -227,6 +227,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             SectionCard(
@@ -272,7 +273,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                     ),
                     child: Text(
                       duration > 0
-                          ? '⏱ 上课时长 $duration 分钟（由开始/结束时间自动计算）'
+                          ? '上课时长 $duration 分钟（由开始/结束时间自动计算）'
                           : '结束时间需晚于开始时间',
                       style: TextStyle(
                         fontSize: 12,

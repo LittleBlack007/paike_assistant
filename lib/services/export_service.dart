@@ -101,7 +101,7 @@ class ExportService {
   static Future<String> exportBackup(AppRepository repo) async {
     final snapshot = await repo.exportSnapshot();
     final json = const JsonEncoder.withIndent('  ').convert(snapshot);
-    return _write('排课助手备份_${DateUtilsX.dateKey(DateTime.now())}.json', utf8.encode(json));
+    return _write('排课备份_${DateUtilsX.dateKey(DateTime.now())}.json', utf8.encode(json));
   }
 
   static Future<bool> importBackup(AppRepository repo) async {
@@ -117,6 +117,6 @@ class ExportService {
   }
 
   static Future<void> shareFile(String path) {
-    return Share.shareXFiles([XFile(path)], text: '排课助手导出数据');
+    return Share.shareXFiles([XFile(path)], text: '排课导出数据');
   }
 }

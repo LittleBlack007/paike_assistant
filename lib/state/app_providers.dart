@@ -9,7 +9,8 @@ import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase.instance);
+final appDatabaseProvider =
+    Provider<AppDatabase>((ref) => AppDatabase.instance);
 final repositoryProvider = Provider<AppRepository>(
     (ref) => AppRepository(ref.watch(appDatabaseProvider)));
 
@@ -30,18 +31,23 @@ final allLessonsProvider = FutureProvider<List<Lesson>>(
 final lessonProvider = FutureProvider.family<Lesson?, String>(
     (ref, id) => ref.watch(repositoryProvider).getLesson(id));
 
-final selectedMonthProvider = StateProvider<DateTime>(
-    (ref) => DateUtilsX.monthOf(DateTime.now()));
+final selectedMonthProvider =
+    StateProvider<DateTime>((ref) => DateUtilsX.monthOf(DateTime.now()));
 final courseFilterProvider = StateProvider<List<String>>((ref) => <String>[]);
 
 class SettingsNotifier extends StateNotifier<AppSettings> {
+  int _writeVersion = 0;
+
   SettingsNotifier() : super(const AppSettings()) {
     _load();
   }
 
   Future<void> _load() async {
+    final versionAtStart = _writeVersion;
     final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
+    // The notifier can be updated before SharedPreferences finishes loading.
+    // Do not let the older persisted value overwrite a newer in-memory edit.
+    if (!mounted || versionAtStart != _writeVersion) return;
     state = AppSettings(
       teacherName: prefs.getString('teacher_name') ?? '小飞侠',
       orgName: prefs.getString('org_name') ?? '阳光艺术中心 · 授课老师',
@@ -51,12 +57,15 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   }
 
   Future<void> updateProfile({String? teacherName, String? orgName}) async {
+    final version = ++_writeVersion;
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || version != _writeVersion) return;
+    final nextTeacherName = teacherName == null || teacherName.trim().isEmpty
+        ? state.teacherName
+        : teacherName.trim();
     final next = AppSettings(
-      teacherName: (teacherName ?? state.teacherName).trim().isEmpty
-          ? state.teacherName
-          : teacherName!.trim(),
-      orgName: orgName ?? state.orgName,
+      teacherName: nextTeacherName,
+      orgName: orgName?.trim() ?? state.orgName,
       reminderMinutes: state.reminderMinutes,
       cloudBackupEnabled: state.cloudBackupEnabled,
     );
@@ -66,7 +75,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   }
 
   Future<void> setReminderMinutes(int minutes) async {
+    final version = ++_writeVersion;
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || version != _writeVersion) return;
     await prefs.setInt('reminder_minutes', minutes);
     state = AppSettings(
       teacherName: state.teacherName,
@@ -77,7 +88,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   }
 
   Future<void> setCloudBackup(bool enabled) async {
+    final version = ++_writeVersion;
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || version != _writeVersion) return;
     await prefs.setBool('cloud_backup_enabled', enabled);
     state = AppSettings(
       teacherName: state.teacherName,
@@ -88,8 +101,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   }
 }
 
-final settingsProvider =
-    StateNotifierProvider<SettingsNotifier, AppSettings>((ref) => SettingsNotifier());
+final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettings>(
+    (ref) => SettingsNotifier());
 
 void refreshData(WidgetRef ref) {
   ref.invalidate(groupsProvider);

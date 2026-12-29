@@ -18,8 +18,8 @@ class CalendarScreen extends ConsumerWidget {
     final ok = await showConfirm(
       context,
       title: '删除课程',
-      message:
-          '确定删除 ${lesson.date} ${lesson.startTime} 的「${lesson.name}」吗？\n如需保留统计记录，请在课程详情中选择「整节取消」。',
+      message: '确定删除 ${lesson.date} ${lesson.startTime} 的「${lesson.name}」吗？\n'
+          '如需保留统计记录，请在课程详情中选择「整节取消」。',
       confirmText: '删除',
       danger: true,
     );
@@ -117,19 +117,21 @@ class CalendarScreen extends ConsumerWidget {
       appBar: AppNavBar(
         title: '排课日历',
         actions: [
-          TextButton(
-            onPressed: () => context.go('/calendar/add'),
-            child: const Text('＋ 添加', style: TextStyle(fontSize: 13)),
+          IconButton(
+            tooltip: '添加课程',
+            onPressed: () => context.push('/calendar/add'),
+            icon: const Icon(Icons.add_circle_outline),
           ),
-          TextButton.icon(
-            onPressed: () => context.go('/stats'),
-            icon: const Icon(Icons.bar_chart, size: 17),
-            label: const Text('统计', style: TextStyle(fontSize: 13)),
+          IconButton(
+            tooltip: '月度统计',
+            onPressed: () => context.push('/stats'),
+            icon: const Icon(Icons.bar_chart_outlined),
           ),
         ],
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             Row(
@@ -159,9 +161,9 @@ class CalendarScreen extends ConsumerWidget {
                   ],
                 ),
                 InkWell(
-                  onTap: () => context.go('/stats'),
+                  onTap: () => context.push('/stats'),
                   child: Text(
-                    '📊 本月 ${visibleLessons.length} 节课',
+                    '本月 ${visibleLessons.length} 节课',
                     style: const TextStyle(fontSize: 12, color: AppColors.sub),
                   ),
                 ),
@@ -175,7 +177,7 @@ class CalendarScreen extends ConsumerWidget {
                     text: '批量排课',
                     icon: Icons.add_circle_outline,
                     height: 36,
-                    onPressed: () => context.go('/calendar/batch'),
+                    onPressed: () => context.push('/calendar/batch'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -185,7 +187,7 @@ class CalendarScreen extends ConsumerWidget {
                     icon: Icons.content_copy,
                     style: AppButtonStyle.outline,
                     height: 36,
-                    onPressed: () => context.go('/calendar/copy'),
+                    onPressed: () => context.push('/calendar/copy'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -213,8 +215,8 @@ class CalendarScreen extends ConsumerWidget {
                 lessons: lessons,
                 studentNames: studentNames,
                 filterTemplateIds: filterIds,
-                onDayTap: (day) =>
-                    context.go('/calendar/day?date=${DateUtilsX.dateKey(day)}'),
+                onDayTap: (day) => context
+                    .push('/calendar/day?date=${DateUtilsX.dateKey(day)}'),
                 onLessonLongPress: (lesson) =>
                     _deleteLesson(context, ref, lesson),
               ),

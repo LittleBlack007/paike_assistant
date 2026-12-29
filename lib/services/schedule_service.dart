@@ -55,6 +55,12 @@ class ScheduleService {
     final aEnd = DateUtilsX.timeToMinutes(a.endTime);
     final bStart = DateUtilsX.timeToMinutes(b.startTime);
     final bEnd = DateUtilsX.timeToMinutes(b.endTime);
+    // Invalid or zero-length records should not block a valid lesson. Forms
+    // reject these values, but old backups and manually edited databases may
+    // still contain them.
+    if (aStart < 0 || aEnd <= aStart || bStart < 0 || bEnd <= bStart) {
+      return false;
+    }
     return aStart < bEnd && aEnd > bStart;
   }
 
@@ -64,25 +70,23 @@ class ScheduleService {
   ) {
     if (template.isDeleted || !template.hasSchedule()) return const [];
     final monthKey = DateUtilsX.monthKey(month);
-    final days = DateUtilsX.gridDays(month)
-        .where((d) => DateUtilsX.monthKey(d) == monthKey && template.matchesDate(d));
-    return days
-        .map((d) {
-          final dateKey = DateUtilsX.dateKey(d);
-          return Lesson.create(
-            id: 'batch_${template.id}_${dateKey}_${template.startTime}',
-            date: dateKey,
-            templateId: template.id,
-            name: template.name,
-            startTime: template.startTime,
-            endTime: template.endTime,
-            location: template.location,
-            color: template.color,
-            studentIds: template.defaultStudentIds,
-            source: LessonSource.batch,
-          );
-        })
-        .toList();
+    final days = DateUtilsX.gridDays(month).where(
+        (d) => DateUtilsX.monthKey(d) == monthKey && template.matchesDate(d));
+    return days.map((d) {
+      final dateKey = DateUtilsX.dateKey(d);
+      return Lesson.create(
+        id: 'batch_${template.id}_${dateKey}_${template.startTime}',
+        date: dateKey,
+        templateId: template.id,
+        name: template.name,
+        startTime: template.startTime,
+        endTime: template.endTime,
+        location: template.location,
+        color: template.color,
+        studentIds: template.defaultStudentIds,
+        source: LessonSource.batch,
+      );
+    }).toList();
   }
 
   static BatchPreview generateBatchLessons({
@@ -142,10 +146,12 @@ class ScheduleService {
     required List<CourseTemplate> templates,
   }) {
     final targetKey = DateUtilsX.monthKey(targetMonth);
-    final sourceMonth = DateUtilsX.addMonths(DateUtilsX.monthOf(targetMonth), -1);
+    final sourceMonth =
+        DateUtilsX.addMonths(DateUtilsX.monthOf(targetMonth), -1);
     final sourceKey = DateUtilsX.monthKey(sourceMonth);
     final sourceLessons = allLessons
-        .where((l) => DateUtilsX.monthKey(DateUtilsX.parseDate(l.date)) == sourceKey)
+        .where((l) =>
+            DateUtilsX.monthKey(DateUtilsX.parseDate(l.date)) == sourceKey)
         .toList();
     final templateMap = {for (final t in templates) t.id: t};
     final targetDays = DateUtilsX.gridDays(targetMonth)
@@ -167,7 +173,9 @@ class ScheduleService {
       for (final d in targetDays.where((day) => day.weekday == weekday)) {
         final date = DateUtilsX.dateKey(d);
         final duplicated = result.any((r) =>
-            r.date == date && r.startTime == src.startTime && r.name == src.name);
+            r.date == date &&
+            r.startTime == src.startTime &&
+            r.name == src.name);
         if (duplicated) continue;
         result.add(Lesson.create(
           id: 'copy_${src.id}_$date',
@@ -197,7 +205,8 @@ class ScheduleService {
     List<Student> students,
   ) {
     final monthLessons = allLessons
-        .where((l) => DateUtilsX.monthKey(DateUtilsX.parseDate(l.date)) == month)
+        .where(
+            (l) => DateUtilsX.monthKey(DateUtilsX.parseDate(l.date)) == month)
         .toList();
     final active = monthLessons.where((l) => !l.isCancelled).toList();
     final courseCounts = <String, int>{};
@@ -208,10 +217,16 @@ class ScheduleService {
         studentCounts[sid] = (studentCounts[sid] ?? 0) + 1;
       }
     }
-    final sortedCourses = Map.fromEntries(
-        courseCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)));
-    final sortedStudents = Map.fromEntries(
-        studentCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)));
+    final sortedCourses = Map.fromEntries(courseCounts.entries.toList()
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        return byCount != 0 ? byCount : a.key.compareTo(b.key);
+      }));
+    final sortedStudents = Map.fromEntries(studentCounts.entries.toList()
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        return byCount != 0 ? byCount : a.key.compareTo(b.key);
+      }));
     return LessonStats(
       month: month,
       totalSessions: monthLessons.length,

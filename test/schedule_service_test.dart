@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paike_assistant/models/app_group.dart';
 import 'package:paike_assistant/models/course_template.dart';
@@ -68,6 +69,10 @@ void main() {
       expect(DateUtilsX.durationMinutes('09:30', '10:30'), 60);
       expect(DateUtilsX.isValidTime('24:00'), false);
       expect(DateUtilsX.isValidTime('14:05'), true);
+      expect(DateUtilsX.parseTimeOfDay('bad'),
+          const TimeOfDay(hour: 0, minute: 0));
+      expect(DateUtilsX.parseTimeOfDay('25:00'),
+          const TimeOfDay(hour: 0, minute: 0));
     });
 
     test('月历网格始终从周一开始且覆盖整月', () {
@@ -104,7 +109,9 @@ void main() {
     });
 
     test('冲突可跳过或覆盖', () {
-      final templates = [makeTemplate(id: 't1', name: '钢琴一对一', weekdays: const [1])];
+      final templates = [
+        makeTemplate(id: 't1', name: '钢琴一对一', weekdays: const [1])
+      ];
       final existing = [
         makeLesson(id: 'e1', date: '2026-01-05', start: '14:30', end: '15:30'),
       ];
@@ -124,13 +131,40 @@ void main() {
         conflictPolicy: ConflictPolicy.overwrite,
       );
       expect(overwrite.lessons.length, 4);
-      expect(ScheduleService.conflictingExistingIds(existing, overwrite.lessons), ['e1']);
+      expect(
+          ScheduleService.conflictingExistingIds(existing, overwrite.lessons),
+          ['e1']);
     });
 
     test('相同星期不同时段不算冲突', () {
-      final a = makeLesson(id: 'a', date: '2026-01-05', start: '14:00', end: '15:00');
-      final b = makeLesson(id: 'b', date: '2026-01-05', start: '15:00', end: '16:00');
+      final a =
+          makeLesson(id: 'a', date: '2026-01-05', start: '14:00', end: '15:00');
+      final b =
+          makeLesson(id: 'b', date: '2026-01-05', start: '15:00', end: '16:00');
       expect(ScheduleService.overlaps(a, b), false);
+    });
+
+    test('无效或零时长记录不应阻塞有效课程', () {
+      final invalid = makeLesson(
+        id: 'invalid',
+        date: '2026-01-05',
+        start: '25:00',
+        end: '25:30',
+      );
+      final zeroLength = makeLesson(
+        id: 'zero',
+        date: '2026-01-05',
+        start: '14:00',
+        end: '14:00',
+      );
+      final valid = makeLesson(
+        id: 'valid',
+        date: '2026-01-05',
+        start: '14:00',
+        end: '15:00',
+      );
+      expect(ScheduleService.overlaps(invalid, valid), false);
+      expect(ScheduleService.overlaps(zeroLength, valid), false);
     });
 
     test('指定日期模板仅在所选日期生成课程', () {
@@ -185,7 +219,8 @@ void main() {
       ];
       final all = [
         makeLesson(id: 'l1', date: '2025-12-01', templateId: 't1'),
-        makeLesson(id: 'l2', date: '2025-12-01', templateId: 't2', name: '已删模板'),
+        makeLesson(
+            id: 'l2', date: '2025-12-01', templateId: 't2', name: '已删模板'),
       ];
       final result = ScheduleService.copyLastMonthLessons(
         targetMonth: DateTime(2026, 1),
@@ -194,7 +229,9 @@ void main() {
       );
       expect(result.lessons.length, 4);
       expect(result.skippedTemplates, ['已删模板']);
-      expect(result.lessons.every((l) => l.source == LessonSource.copyLastMonth), true);
+      expect(
+          result.lessons.every((l) => l.source == LessonSource.copyLastMonth),
+          true);
     });
 
     test('指定日期模板不参与按星期平移复制', () {
@@ -224,8 +261,7 @@ void main() {
   group('ScheduleService.computeStats', () {
     test('取消课程保留记录但不计入上课课次', () {
       final students = [
-        const Student(
-            id: 's1', name: '林小雨', createdAt: 0, updatedAt: 0),
+        const Student(id: 's1', name: '林小雨', createdAt: 0, updatedAt: 0),
       ];
       final lessons = [
         makeLesson(id: 'a', date: '2026-01-05'),

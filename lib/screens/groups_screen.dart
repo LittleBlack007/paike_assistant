@@ -26,7 +26,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     super.dispose();
   }
 
-  String? _validateName(String name, List<AppGroup> groups, {String? excludeId}) {
+  String? _validateName(String name, List<AppGroup> groups,
+      {String? excludeId}) {
     if (name.isEmpty) return '请填写分组名称';
     if (groups.any((g) => g.id != excludeId && g.name == name)) {
       return '分组「$name」已存在';
@@ -82,12 +83,27 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
-    final students = ref.watch(allStudentsProvider).value ?? const <Student>[];
-    final templates =
-        ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
+    final groupsAsync = ref.watch(groupsProvider);
+    final studentsAsync = ref.watch(allStudentsProvider);
+    final templatesAsync = ref.watch(templatesProvider);
+    final groups = groupsAsync.value ?? const <AppGroup>[];
+    final students = studentsAsync.value ?? const <Student>[];
+    final templates = templatesAsync.value ?? const <CourseTemplate>[];
+
+    if ((groupsAsync.isLoading && !groupsAsync.hasValue) ||
+        (studentsAsync.isLoading && !studentsAsync.hasValue) ||
+        (templatesAsync.isLoading && !templatesAsync.hasValue)) {
+      return Scaffold(
+        appBar: AppNavBar(
+          title: '分组管理',
+          onBack: () => context
+              .go(widget.returnTo == 'templates' ? '/templates' : '/students'),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     final studentCounts = <String, int>{};
-    for (final s in students) {
+    for (final s in students.where((s) => !s.isDeleted)) {
       if (s.groupId != null) {
         studentCounts[s.groupId!] = (studentCounts[s.groupId!] ?? 0) + 1;
       }
@@ -102,11 +118,12 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     return Scaffold(
       appBar: AppNavBar(
         title: '分组管理',
-        onBack: () => context.go(
+        onBack: () => popOrGo(context,
             widget.returnTo == 'templates' ? '/templates' : '/students'),
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             SectionCard(
@@ -142,7 +159,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
                           decoration: const BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.glassSurface,
                             border: Border(
                                 bottom: BorderSide(color: AppColors.line)),
                           ),

@@ -20,6 +20,14 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
   String _selectedGroup = '';
 
   Future<void> _deleteTemplate(CourseTemplate t) async {
+    final ok = await showConfirm(
+      context,
+      title: '删除课程模板',
+      message: '删除「${t.name}」后将不再出现在快捷录入和批量排课中，历史排课记录仍会保留。',
+      confirmText: '删除',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
     setState(() => _removedIds.add(t.id));
     await ref.read(repositoryProvider).softDeleteTemplate(t.id);
     if (!mounted) return;
@@ -32,19 +40,18 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
     Map<String, String> studentNames,
     Map<String, String> groupNames,
   ) {
-    final defaultStudents = t.defaultStudentIds
-        .map((id) => studentNames[id] ?? '已移除学生')
-        .join('、');
+    final defaultStudents =
+        t.defaultStudentIds.map((id) => studentNames[id] ?? '已移除学生').join('、');
     final group = t.groupId == null ? '' : groupNames[t.groupId] ?? '';
     return SwipeDeleteRow(
       key: ValueKey('template-${t.id}'),
       onDelete: () => _deleteTemplate(t),
       child: InkWell(
-        onTap: () => context.go('/templates/form?id=${t.id}'),
+        onTap: () => context.push('/templates/form?id=${t.id}'),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: AppColors.glassSurface,
             border: Border(bottom: BorderSide(color: AppColors.line)),
           ),
           child: Row(
@@ -85,7 +92,8 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
                       ' · ${t.durationMinutes}min · 默认${t.defaultStudentIds.length}人',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppColors.sub),
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.sub),
                     ),
                     if (defaultStudents.isNotEmpty)
                       Padding(
@@ -112,8 +120,8 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final templates = (ref.watch(templatesProvider).value ??
-            const <CourseTemplate>[])
+    final templatesAsync = ref.watch(templatesProvider);
+    final templates = (templatesAsync.value ?? const <CourseTemplate>[])
         .where((t) => !_removedIds.contains(t.id))
         .toList();
     final studentsAsync = ref.watch(allStudentsProvider);
@@ -122,6 +130,16 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
     };
     final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
     final groupNames = {for (final g in groups) g.id: g.name};
+
+    if (templatesAsync.isLoading && !templatesAsync.hasValue) {
+      return Scaffold(
+        appBar: AppNavBar(
+          title: '课程模板',
+          onBack: () => popOrGo(context, '/calendar'),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     final hasUngrouped =
         templates.any((t) => t.groupId == null || t.groupId!.isEmpty);
     final filtered = templates
@@ -150,21 +168,23 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
     return Scaffold(
       appBar: AppNavBar(
         title: '课程模板',
-        onBack: () => context.go('/calendar'),
+        onBack: () => popOrGo(context, '/calendar'),
         actions: [
           IconButton(
             icon: const Icon(Icons.category_outlined, size: 21),
             tooltip: '管理分组',
-            onPressed: () => context.go('/templates/groups'),
+            onPressed: () => context.push('/templates/groups'),
           ),
-          TextButton(
-            onPressed: () => context.go('/templates/form'),
-            child: const Text('＋新增', style: TextStyle(fontSize: 13)),
+          IconButton(
+            tooltip: '新增课程模板',
+            onPressed: () => context.push('/templates/form'),
+            icon: const Icon(Icons.add_circle_outline),
           ),
         ],
       ),
       body: SafeArea(
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             GroupFilterBar(
@@ -197,7 +217,7 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
                     ],
                   )),
             const NoteCard(
-                '可在新增/编辑模板时选择分组，右上角文件夹图标可管理分组。从右向左滑动列表项可直接删除；编辑模板默认不影响历史排课，可在编辑页勾选「同步更新本月排课」。'),
+                '可在新增/编辑模板时选择分组，右上角文件夹图标可管理分组。从右向左滑动列表项并确认删除；编辑模板默认不影响历史排课，可在编辑页勾选「同步更新本月排课」。'),
           ],
         ),
       ),

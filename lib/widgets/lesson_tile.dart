@@ -22,14 +22,13 @@ class LessonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dotColor = lesson.isCancelled
-        ? AppColors.grey
-        : AppColors.fromHex(lesson.color);
-    final detail = '${lesson.startTime}–${lesson.endTime} · ${lesson.durationMinutes}min'
+    final dotColor =
+        lesson.isCancelled ? AppColors.grey : AppColors.fromHex(lesson.color);
+    final detail =
+        '${lesson.startTime}–${lesson.endTime} · ${lesson.durationMinutes}min'
         '${lesson.location.isEmpty ? '' : ' · ${lesson.location}'}';
-    final students = lesson.studentIds
-        .map((id) => studentNames[id] ?? '已移除学生')
-        .join('、');
+    final students =
+        lesson.studentIds.map((id) => studentNames[id] ?? '已移除学生').join('、');
 
     return InkWell(
       onTap: onTap,
@@ -37,7 +36,7 @@ class LessonTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: AppColors.glassSurface,
           border: Border(bottom: BorderSide(color: AppColors.line, width: 1)),
         ),
         child: Row(
@@ -46,30 +45,38 @@ class LessonTile extends StatelessWidget {
               width: 8,
               height: 8,
               margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: dotColor, shape: BoxShape.circle),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    datePrefix == null ? lesson.name : '$datePrefix ${lesson.name}',
+                    datePrefix == null
+                        ? lesson.name
+                        : '$datePrefix ${lesson.name}',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: lesson.isCancelled ? AppColors.sub : AppColors.ink,
-                      decoration: lesson.isCancelled ? TextDecoration.lineThrough : null,
+                      decoration: lesson.isCancelled
+                          ? TextDecoration.lineThrough
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(detail, style: const TextStyle(fontSize: 12, color: AppColors.sub)),
+                  Text(detail,
+                      style:
+                          const TextStyle(fontSize: 12, color: AppColors.sub)),
                   if (students.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(students,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.sub)),
+                          style: const TextStyle(
+                              fontSize: 11.5, color: AppColors.sub)),
                     ),
                 ],
               ),
@@ -82,7 +89,8 @@ class LessonTile extends StatelessWidget {
                   color: const Color(0xFFEEF0F4),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text('已取消', style: TextStyle(fontSize: 11, color: AppColors.sub)),
+                child: const Text('已取消',
+                    style: TextStyle(fontSize: 11, color: AppColors.sub)),
               )
             else
               Container(
@@ -93,7 +101,8 @@ class LessonTile extends StatelessWidget {
                 ),
                 child: Text(
                   '${lesson.studentIds.length}人',
-                  style: const TextStyle(fontSize: 11, color: AppColors.primaryDark),
+                  style: const TextStyle(
+                      fontSize: 11, color: AppColors.primaryDark),
                 ),
               ),
             const SizedBox(width: 6),
