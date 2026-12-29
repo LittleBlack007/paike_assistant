@@ -35,6 +35,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
   late bool _withTime;
   late String _color;
   late bool _pinToWidget;
+  late CountdownRepeatMode _repeatMode;
 
   @override
   void initState() {
@@ -47,6 +48,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
     _withTime = _time.isNotEmpty;
     _color = event?.color ?? AppColors.hexOf(AppColors.primary);
     _pinToWidget = event?.pinToWidget ?? false;
+    _repeatMode = event?.repeatMode ?? CountdownRepeatMode.none;
   }
 
   @override
@@ -180,6 +182,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
             note: _note.text,
             color: _color,
             pinToWidget: _pinToWidget,
+            repeatMode: _repeatMode,
           )
         : existing.copyWith(
             title: title,
@@ -188,6 +191,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
             note: _note.text,
             color: _color,
             pinToWidget: _pinToWidget,
+            repeatMode: _repeatMode,
           );
     await ref.read(repositoryProvider).saveCountdown(event);
     if (!mounted) return;
@@ -246,7 +250,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
                   Expanded(
                     child: Text(
                       '${_date.year}年${_date.month}月${_date.day}日 '
-                      '${DateUtilsX.weekdayLabel(_date.weekday)}',
+                      '周${DateUtilsX.weekdayLabel(_date.weekday)}',
                       style: const TextStyle(fontSize: 13.5),
                     ),
                   ),
@@ -308,6 +312,39 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
           ),
         ],
         const SizedBox(height: 16),
+        _fieldLabel('重复'),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: const Color(0x0F4F6EF7),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              for (final mode in const [
+                CountdownRepeatMode.none,
+                CountdownRepeatMode.lunar,
+                CountdownRepeatMode.solar,
+              ])
+                _repeatTab(
+                  mode.label,
+                  _repeatMode == mode,
+                  () => setState(() => _repeatMode = mode),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          _repeatMode == CountdownRepeatMode.none
+              ? '仅倒计时一次'
+              : _repeatMode == CountdownRepeatMode.lunar
+                  ? '每年按农历同一天重复，如生日、纪念日'
+                  : '每年按公历同一天重复，如周年日',
+          style: const TextStyle(fontSize: 11, color: AppColors.sub),
+        ),
+        const SizedBox(height: 16),
         _fieldLabel('标记颜色'),
         const SizedBox(height: 8),
         Row(
@@ -347,10 +384,10 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('在桌面小组件显示',
+                      Text('置顶到小组件',
                           style: TextStyle(fontSize: 13.5)),
                       SizedBox(height: 2),
-                      Text('置顶后优先展示最近的一个倒计时',
+                      Text('置顶后优先展示；未置顶的临近时也会显示',
                           style: TextStyle(fontSize: 10.5, color: AppColors.sub)),
                     ],
                   ),
@@ -395,6 +432,30 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
         text,
         style: const TextStyle(fontSize: 12, color: AppColors.sub),
       );
+
+  Widget _repeatTab(String label, bool active, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active ? Colors.white : AppColors.sub,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _rowCard({required Widget child}) => Container(
         decoration: BoxDecoration(

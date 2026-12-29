@@ -17,7 +17,7 @@ class AppDatabase {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'paike_assistant.db'),
-      version: 5,
+      version: 6,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = OFF'),
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -87,6 +87,10 @@ class AppDatabase {
           ''');
           await db.execute('CREATE INDEX idx_countdowns_date ON countdowns(target_date)');
         }
+        if (oldVersion < 6) {
+          await db.execute(
+              "ALTER TABLE countdowns ADD COLUMN repeat_mode TEXT NOT NULL DEFAULT 'none'");
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -155,6 +159,7 @@ class AppDatabase {
             note TEXT NOT NULL DEFAULT '',
             color TEXT NOT NULL DEFAULT '#4F6EF7',
             pin_to_widget INTEGER NOT NULL DEFAULT 0,
+            repeat_mode TEXT NOT NULL DEFAULT 'none',
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
           )

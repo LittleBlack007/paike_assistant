@@ -11,14 +11,6 @@ class CountdownsScreen extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref,
       CountdownEvent event) async {
-    final ok = await showConfirm(
-      context,
-      title: '删除倒计时',
-      message: '确定删除「${event.title}」吗？',
-      confirmText: '删除',
-      danger: true,
-    );
-    if (!ok || !context.mounted) return;
     await ref.read(repositoryProvider).deleteCountdown(event.id);
     if (!context.mounted) return;
     refreshData(ref);
@@ -56,7 +48,7 @@ class CountdownsScreen extends ConsumerWidget {
         past.add(event);
       }
     }
-    upcoming.sort((a, b) => a.date.compareTo(b.date));
+    upcoming.sort((a, b) => a.nextDate(now).compareTo(b.nextDate(now)));
     past.sort((a, b) => b.date.compareTo(a.date));
 
     return Scaffold(
@@ -96,7 +88,7 @@ class CountdownsScreen extends ConsumerWidget {
               for (final event in past) _buildCard(context, ref, event, now),
               const SizedBox(height: 12),
             ],
-            const NoteCard('点击日程可编辑；左滑可删除。开启「在桌面小组件显示」后，会优先展示最近的一个置顶倒计时。'),
+            const NoteCard('点击日程可编辑；左滑可删除。小组件就近展示最近的倒计时或节假日；开启「置顶到小组件」的日程会优先展示，时间过后或取消置顶即不再显示。'),
           ],
         ),
       ),
@@ -208,6 +200,31 @@ class CountdownsScreen extends ConsumerWidget {
                                   ),
                                 ),
                               ),
+                              if (event.isRepeating)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: event.repeatMode ==
+                                              CountdownRepeatMode.lunar
+                                          ? const Color(0xFFFFF1E6)
+                                          : AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Text(
+                                      event.repeatMode.label,
+                                      style: TextStyle(
+                                          fontSize: 9,
+                                          color: event.repeatMode ==
+                                                  CountdownRepeatMode.lunar
+                                              ? const Color(0xFFE8862A)
+                                              : AppColors.primary,
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ),
                               if (event.pinToWidget && !isPast)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -216,7 +233,7 @@ class CountdownsScreen extends ConsumerWidget {
                                     color: AppColors.primaryLight,
                                     borderRadius: BorderRadius.circular(5),
                                   ),
-                                  child: const Text('小组件',
+                                  child: const Text('置顶',
                                       style: TextStyle(
                                           fontSize: 9,
                                           color: AppColors.primary,

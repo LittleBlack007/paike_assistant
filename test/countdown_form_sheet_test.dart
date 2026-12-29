@@ -35,7 +35,7 @@ class _CountdownRepository extends AppRepository {
 
 void main() {
   testWidgets('countdown form saves a new event', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.physicalSize = const Size(1080, 3000);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(() => tester.view.resetPhysicalSize());
     final repo = _CountdownRepository();
