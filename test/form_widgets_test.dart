@@ -135,7 +135,7 @@ void main() {
     expect(repo.groups.map((g) => g.name), contains('进阶班'));
 
     // 删除
-    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await tester.tap(find.byIcon(AppIcons.delete).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);
     await tester.pumpAndSettle();

@@ -33,7 +33,7 @@ class AppNavBar extends StatelessWidget implements PreferredSizeWidget {
           leading: onBack == null
               ? const SizedBox.shrink()
               : IconButton(
-                  icon: const Icon(Icons.chevron_left, size: 26),
+                  icon: const Icon(AppIcons.back, size: 26),
                   onPressed: onBack,
                 ),
           title: Text(title),
@@ -291,7 +291,7 @@ class TimeField extends StatelessWidget {
             decoration: const InputDecoration(),
             child: Row(
               children: [
-                const Icon(Icons.schedule, size: 16, color: AppColors.primary),
+                const Icon(AppIcons.clock, size: 16, color: AppColors.primary),
                 const SizedBox(width: 8),
                 Text(value,
                     style: const TextStyle(
@@ -356,7 +356,8 @@ class DateField extends StatelessWidget {
               decoration: const InputDecoration(),
               child: Row(
                 children: [
-                  const Icon(Icons.event, size: 16, color: AppColors.primary),
+                  const Icon(AppIcons.event,
+                      size: 16, color: AppColors.primary),
                   const SizedBox(width: 8),
                   Text(
                     '${value.year}年${value.month}月${value.day}日 周${DateUtilsX.weekdayLabel(value.weekday)}',
@@ -487,7 +488,7 @@ class _SwipeDeleteRowState extends State<SwipeDeleteRow>
       child: InkWell(
         onTap: widget.onDelete,
         child: const Center(
-          child: Icon(Icons.delete_outline, color: Colors.white, size: 22),
+          child: Icon(AppIcons.delete, color: Colors.white, size: 22),
         ),
       ),
     );
@@ -787,7 +788,7 @@ class EmptyHint extends StatelessWidget {
   final String text;
   final IconData icon;
 
-  const EmptyHint(this.text, {super.key, this.icon = Icons.event_busy});
+  const EmptyHint(this.text, {super.key, this.icon = AppIcons.empty});
 
   @override
   Widget build(BuildContext context) {
@@ -890,7 +891,7 @@ Future<T?> showAppBottomSheet<T>(
                                   fontSize: 15, fontWeight: FontWeight.w700)),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, size: 20),
+                          icon: const Icon(AppIcons.close, size: 20),
                           onPressed: () => Navigator.pop(ctx),
                         ),
                       ],

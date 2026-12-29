@@ -89,19 +89,22 @@ class ExportService {
   }
 
   static Future<String> exportCsv(LessonStats stats) async {
-    final lines = allRows(stats).map((row) => row.map(_csvCell).join(',')).join('\r\n');
+    final lines =
+        allRows(stats).map((row) => row.map(_csvCell).join(',')).join('\r\n');
     return _write('排课记录_${stats.month}.csv', utf8.encode('\uFEFF$lines'));
   }
 
   static Future<String> exportExcel(LessonStats stats) async {
-    final bytes = MiniXlsx.build(allRows(stats), sheetName: '排课记录_${stats.month}');
+    final bytes =
+        MiniXlsx.build(allRows(stats), sheetName: '排课记录_${stats.month}');
     return _write('排课记录_${stats.month}.xlsx', bytes);
   }
 
   static Future<String> exportBackup(AppRepository repo) async {
     final snapshot = await repo.exportSnapshot();
     final json = const JsonEncoder.withIndent('  ').convert(snapshot);
-    return _write('排课备份_${DateUtilsX.dateKey(DateTime.now())}.json', utf8.encode(json));
+    return _write(
+        '排课备份_${DateUtilsX.dateKey(DateTime.now())}.json', utf8.encode(json));
   }
 
   static Future<bool> importBackup(AppRepository repo) async {

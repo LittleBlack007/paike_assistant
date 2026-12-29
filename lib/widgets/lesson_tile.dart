@@ -106,7 +106,7 @@ class LessonTile extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right, size: 18, color: Color(0xFFC2C7D4)),
+            const Icon(AppIcons.forward, size: 18, color: Color(0xFFC2C7D4)),
           ],
         ),
       ),

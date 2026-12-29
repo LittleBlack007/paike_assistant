@@ -175,7 +175,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                 TextStyle(fontSize: 13, color: AppColors.sub)),
                         const Spacer(),
                         IconButton(
-                          icon: const Icon(Icons.chevron_left),
+                          icon: const Icon(AppIcons.back),
                           visualDensity: VisualDensity.compact,
                           onPressed: () => setState(() {
                             _month = DateUtilsX.addMonths(_month, -1);
@@ -187,7 +187,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w700)),
                         IconButton(
-                          icon: const Icon(Icons.chevron_right),
+                          icon: const Icon(AppIcons.forward),
                           visualDensity: VisualDensity.compact,
                           onPressed: () => setState(() {
                             _month = DateUtilsX.addMonths(_month, 1);
@@ -254,8 +254,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                       ),
                                       Icon(
                                         checked
-                                            ? Icons.check_circle
-                                            : Icons.radio_button_unchecked,
+                                            ? AppIcons.checkCircle
+                                            : AppIcons.radio,
                                         color: checked
                                             ? AppColors.primary
                                             : AppColors.grey,
@@ -379,7 +379,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.close,
+                                      icon: const Icon(AppIcons.close,
                                           size: 18, color: AppColors.red),
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () =>

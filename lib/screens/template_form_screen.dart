@@ -332,7 +332,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                             decoration: const InputDecoration(),
                             child: Row(
                               children: [
-                                const Icon(Icons.event,
+                                const Icon(AppIcons.event,
                                     size: 16, color: AppColors.primary),
                                 const SizedBox(width: 8),
                                 Text(

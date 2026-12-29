@@ -141,7 +141,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   const SizedBox(height: 10),
                   AppButton(
                     text: '新增分组',
-                    icon: Icons.add,
+                    icon: AppIcons.add,
                     block: true,
                     onPressed: () => _add(groups),
                   ),
@@ -152,7 +152,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: groups.isEmpty
-                  ? const EmptyHint('暂无分组，可在上方新增', icon: Icons.folder_outlined)
+                  ? const EmptyHint('暂无分组，可在上方新增', icon: AppIcons.folder)
                   : Column(
                       children: groups.map((g) {
                         return Container(
@@ -197,13 +197,13 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.edit_outlined,
+                                icon: const Icon(AppIcons.edit,
                                     size: 18, color: AppColors.sub),
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => _rename(g, groups),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
+                                icon: const Icon(AppIcons.delete,
                                     size: 18, color: AppColors.red),
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () => _delete(g),

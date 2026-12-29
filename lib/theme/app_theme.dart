@@ -41,6 +41,45 @@ class AppColors {
   }
 }
 
+/// A single SF Symbols-inspired icon vocabulary for the entire app.
+/// Keeping these aliases in one place makes every surface use the same
+/// rounded, lightweight Cupertino visual language.
+class AppIcons {
+  static const back = CupertinoIcons.chevron_back;
+  static const forward = CupertinoIcons.chevron_forward;
+  static const close = CupertinoIcons.xmark;
+  static const add = CupertinoIcons.plus;
+  static const addCircle = CupertinoIcons.plus_circle;
+  static const calendar = CupertinoIcons.calendar;
+  static const calendarActive = CupertinoIcons.calendar_today;
+  static const people = CupertinoIcons.person_2;
+  static const peopleActive = CupertinoIcons.person_2_fill;
+  static const book = CupertinoIcons.book;
+  static const bookActive = CupertinoIcons.book_fill;
+  static const settings = CupertinoIcons.settings;
+  static const settingsActive = CupertinoIcons.settings_solid;
+  static const chart = CupertinoIcons.chart_bar_square;
+  static const copy = CupertinoIcons.doc_on_doc;
+  static const filter = CupertinoIcons.line_horizontal_3_decrease;
+  static const checkCircle = CupertinoIcons.checkmark_circle_fill;
+  static const radio = CupertinoIcons.circle;
+  static const folder = CupertinoIcons.folder;
+  static const edit = CupertinoIcons.pencil_outline;
+  static const delete = CupertinoIcons.trash;
+  static const search = CupertinoIcons.search;
+  static const personAdd = CupertinoIcons.person_add;
+  static const personSearch = CupertinoIcons.person_crop_circle;
+  static const clock = CupertinoIcons.clock;
+  static const event = CupertinoIcons.calendar;
+  static const empty = CupertinoIcons.calendar_badge_minus;
+  static const upload = CupertinoIcons.square_arrow_up;
+  static const backup = CupertinoIcons.archivebox;
+  static const cloud = CupertinoIcons.cloud;
+  static const notification = CupertinoIcons.bell;
+  static const business = CupertinoIcons.building_2_fill;
+  static const info = CupertinoIcons.info_circle;
+}
+
 class AppTheme {
   static ThemeData light() {
     final base = ThemeData(

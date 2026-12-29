@@ -70,7 +70,7 @@ class StatsScreen extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(AppIcons.back),
                   onPressed: () => ref
                       .read(selectedMonthProvider.notifier)
                       .state = DateUtilsX.addMonths(month, -1),
@@ -79,7 +79,7 @@ class StatsScreen extends ConsumerWidget {
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800)),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(AppIcons.forward),
                   onPressed: () => ref
                       .read(selectedMonthProvider.notifier)
                       .state = DateUtilsX.addMonths(month, 1),

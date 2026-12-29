@@ -171,14 +171,14 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
         onBack: () => popOrGo(context, '/calendar'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.category_outlined, size: 21),
+            icon: const Icon(AppIcons.folder, size: 21),
             tooltip: '管理分组',
             onPressed: () => context.push('/templates/groups'),
           ),
           IconButton(
             tooltip: '新增课程模板',
             onPressed: () => context.push('/templates/form'),
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(AppIcons.addCircle),
           ),
         ],
       ),
@@ -194,7 +194,7 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
               onChanged: (g) => setState(() => _selectedGroup = g),
             ),
             if (filtered.isEmpty)
-              const EmptyHint('暂无课程模板，点击右上角新增', icon: Icons.menu_book)
+              const EmptyHint('暂无课程模板，点击右上角新增', icon: AppIcons.book)
             else
               ...sections.map((section) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -129,7 +129,7 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.edit, size: 18, color: Colors.white),
+                    const Icon(AppIcons.edit, size: 18, color: Colors.white),
                   ],
                 ),
               ),
@@ -140,7 +140,7 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   _cell(context, '月度统计', () => context.push('/stats'),
-                      leading: Icons.bar_chart_outlined),
+                      leading: AppIcons.chart),
                   _cell(context, '导出数据（Excel / CSV）', () {
                     showAppBottomSheet(
                       context,
@@ -168,7 +168,7 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     );
-                  }, leading: Icons.file_upload_outlined),
+                  }, leading: AppIcons.upload),
                   _cell(context, '本地备份与恢复', () {
                     showAppBottomSheet(
                       context,
@@ -223,12 +223,12 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     );
-                  }, leading: Icons.backup_outlined),
+                  }, leading: AppIcons.backup),
                   _cell(
                     context,
                     '云端备份',
                     () => showToast(context, '当前为本地离线版，云同步将在后续版本开放'),
-                    leading: Icons.cloud_off_outlined,
+                    leading: AppIcons.cloud,
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
@@ -265,13 +265,13 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     );
                   },
-                      leading: Icons.notifications_none_outlined,
+                      leading: AppIcons.notification,
                       trailing: Text(reminderLabel,
                           style: const TextStyle(
                               fontSize: 12, color: AppColors.primary))),
                   _cell(context, '机构管理（V2）',
                       () => showToast(context, '机构管理员看板将在 V2 版本开放'),
-                      leading: Icons.business_outlined),
+                      leading: AppIcons.business),
                   _cell(context, '关于 / 帮助', () {
                     showAboutDialog(
                       context: context,
@@ -281,7 +281,7 @@ class SettingsScreen extends ConsumerWidget {
                         const Text('机构老师月度排课记录工具，支持离线录入、批量排课、复制上月与月度统计导出。'),
                       ],
                     );
-                  }, leading: Icons.info_outline),
+                  }, leading: AppIcons.info),
                 ],
               ),
             ),
@@ -319,7 +319,7 @@ class SettingsScreen extends ConsumerWidget {
             ],
             Expanded(child: Text(title, style: const TextStyle(fontSize: 14))),
             if (trailing != null) trailing,
-            const Icon(Icons.chevron_right, size: 18, color: Color(0xFFC2C7D4)),
+            const Icon(AppIcons.forward, size: 18, color: Color(0xFFC2C7D4)),
           ],
         ),
       ),

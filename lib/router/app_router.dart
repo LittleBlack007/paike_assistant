@@ -149,23 +149,23 @@ class _AppTabBar extends StatelessWidget {
   static const _items = [
     _AppTabItem(
       label: '日历',
-      icon: Icons.calendar_month_outlined,
-      activeIcon: Icons.calendar_month,
+      icon: AppIcons.calendar,
+      activeIcon: AppIcons.calendarActive,
     ),
     _AppTabItem(
       label: '学生',
-      icon: Icons.people_outline,
-      activeIcon: Icons.people,
+      icon: AppIcons.people,
+      activeIcon: AppIcons.peopleActive,
     ),
     _AppTabItem(
       label: '课程',
-      icon: Icons.menu_book_outlined,
-      activeIcon: Icons.menu_book,
+      icon: AppIcons.book,
+      activeIcon: AppIcons.bookActive,
     ),
     _AppTabItem(
       label: '我的',
-      icon: Icons.settings_outlined,
-      activeIcon: Icons.settings,
+      icon: AppIcons.settings,
+      activeIcon: AppIcons.settingsActive,
     ),
   ];
 

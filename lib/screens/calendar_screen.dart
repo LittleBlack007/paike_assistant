@@ -120,12 +120,12 @@ class CalendarScreen extends ConsumerWidget {
           IconButton(
             tooltip: '添加课程',
             onPressed: () => context.push('/calendar/add'),
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(AppIcons.addCircle),
           ),
           IconButton(
             tooltip: '月度统计',
             onPressed: () => context.push('/stats'),
-            icon: const Icon(Icons.bar_chart_outlined),
+            icon: const Icon(AppIcons.chart),
           ),
         ],
       ),
@@ -140,7 +140,7 @@ class CalendarScreen extends ConsumerWidget {
                 Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 22),
+                      icon: const Icon(AppIcons.back, size: 22),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => ref
                           .read(selectedMonthProvider.notifier)
@@ -152,7 +152,7 @@ class CalendarScreen extends ConsumerWidget {
                           fontSize: 16, fontWeight: FontWeight.w800),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 22),
+                      icon: const Icon(AppIcons.forward, size: 22),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => ref
                           .read(selectedMonthProvider.notifier)
@@ -175,7 +175,7 @@ class CalendarScreen extends ConsumerWidget {
                 Expanded(
                   child: AppButton(
                     text: '批量排课',
-                    icon: Icons.add_circle_outline,
+                    icon: AppIcons.addCircle,
                     height: 36,
                     onPressed: () => context.push('/calendar/batch'),
                   ),
@@ -184,7 +184,7 @@ class CalendarScreen extends ConsumerWidget {
                 Expanded(
                   child: AppButton(
                     text: '复制上月',
-                    icon: Icons.content_copy,
+                    icon: AppIcons.copy,
                     style: AppButtonStyle.outline,
                     height: 36,
                     onPressed: () => context.push('/calendar/copy'),
@@ -195,7 +195,7 @@ class CalendarScreen extends ConsumerWidget {
                   child: AppButton(
                     text:
                         filterIds.isEmpty ? '筛选课程' : '筛选(${filterIds.length})',
-                    icon: Icons.filter_list,
+                    icon: AppIcons.filter,
                     style: AppButtonStyle.ghost,
                     height: 36,
                     onPressed: () => _openFilter(context, ref, templates),

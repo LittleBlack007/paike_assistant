@@ -115,8 +115,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right,
-                  size: 18, color: Color(0xFFC2C7D4)),
+              const Icon(AppIcons.forward, size: 18, color: Color(0xFFC2C7D4)),
             ],
           ),
         ),
@@ -182,14 +181,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
         onBack: () => popOrGo(context, '/calendar'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.category_outlined, size: 21),
+            icon: const Icon(AppIcons.folder, size: 21),
             tooltip: '管理分组',
             onPressed: () => context.push('/students/groups'),
           ),
           IconButton(
             tooltip: '新增学生',
             onPressed: () => context.push('/students/form'),
-            icon: const Icon(Icons.person_add_alt_1_outlined),
+            icon: const Icon(AppIcons.personAdd),
           ),
         ],
       ),
@@ -203,7 +202,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 hintText: '搜索学生姓名',
-                prefixIcon: Icon(Icons.search, size: 20, color: AppColors.sub),
+                prefixIcon:
+                    Icon(AppIcons.search, size: 20, color: AppColors.sub),
               ),
             ),
             const SizedBox(height: 10),
@@ -214,7 +214,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               onChanged: (g) => setState(() => _selectedGroup = g),
             ),
             if (filtered.isEmpty)
-              const EmptyHint('没有找到学生', icon: Icons.person_search)
+              const EmptyHint('没有找到学生', icon: AppIcons.personSearch)
             else
               ...sections.map((section) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
