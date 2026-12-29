@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -78,6 +80,52 @@ class AppIcons {
   static const notification = CupertinoIcons.bell;
   static const business = CupertinoIcons.building_2_fill;
   static const info = CupertinoIcons.info_circle;
+}
+
+/// Keep the iOS slide transition while softening the outgoing page. The blur
+/// prevents a previous screen from flashing sharply during route changes.
+class _BlurPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _BlurPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final slide = animation.drive(
+      Tween<Offset>(
+        begin: const Offset(1, 0),
+        end: Offset.zero,
+      ).chain(CurveTween(curve: Curves.easeOutCubic)),
+    );
+    final blur = secondaryAnimation.drive(
+      Tween<double>(begin: 0, end: 10).chain(
+        CurveTween(curve: Curves.easeOutCubic),
+      ),
+    );
+
+    return AnimatedBuilder(
+      animation: blur,
+      builder: (context, page) {
+        final sigma = blur.value;
+        if (sigma <= 0.01) return page!;
+        return ImageFiltered(
+          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: page,
+        );
+      },
+      child: SlideTransition(position: slide, child: child),
+    );
+  }
 }
 
 class AppTheme {
@@ -165,9 +213,9 @@ class AppTheme {
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: _BlurPageTransitionsBuilder(),
+          TargetPlatform.iOS: _BlurPageTransitionsBuilder(),
+          TargetPlatform.macOS: _BlurPageTransitionsBuilder(),
         },
       ),
     );
