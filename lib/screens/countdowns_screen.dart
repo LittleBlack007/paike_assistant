@@ -11,6 +11,14 @@ class CountdownsScreen extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref,
       CountdownEvent event) async {
+    final ok = await showConfirm(
+      context,
+      title: '删除倒计时',
+      message: '确定删除「${event.title}」吗？',
+      confirmText: '删除',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
     await ref.read(repositoryProvider).deleteCountdown(event.id);
     if (!context.mounted) return;
     refreshData(ref);
@@ -77,18 +85,32 @@ class CountdownsScreen extends ConsumerWidget {
               const EmptyHint('还没有倒计时日程，点击右上角「＋」添加'),
             if (upcoming.isNotEmpty) ...[
               _sectionHeader('进行中', upcoming.length),
-              for (final event in upcoming)
-                _buildCard(context, ref, event, now),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Column(
+                  children: [
+                    for (final event in upcoming)
+                      _buildCard(context, ref, event, now),
+                  ],
+                ),
+              ),
               const SizedBox(height: 12),
             ],
             if (past.isNotEmpty) ...[
               _sectionHeader('已结束', past.length,
                   action: '清理已结束',
                   onAction: () => _clearPast(context, ref, past)),
-              for (final event in past) _buildCard(context, ref, event, now),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Column(
+                  children: [
+                    for (final event in past) _buildCard(context, ref, event, now),
+                  ],
+                ),
+              ),
               const SizedBox(height: 12),
             ],
-            const NoteCard('点击日程可编辑；左滑可删除。小组件就近展示最近的倒计时或节假日；开启「置顶到小组件」的日程会优先展示，时间过后或取消置顶即不再显示。'),
+            const NoteCard('点击日程可编辑；左滑露出删除按钮，点击删除需二次确认。小组件就近展示最近的倒计时或节假日；开启「置顶到小组件」的日程会优先展示，时间过后或取消置顶即不再显示。'),
           ],
         ),
       ),
@@ -125,144 +147,106 @@ class CountdownsScreen extends ConsumerWidget {
     final isPast = days < 0;
     final color = event.colorValue;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Dismissible(
-        key: ValueKey(event.id),
-        direction: DismissDirection.endToStart,
-        confirmDismiss: (_) async {
-          await _delete(context, ref, event);
-          return true;
-        },
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 18),
-          decoration: BoxDecoration(
-            color: AppColors.red,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(AppIcons.delete, color: Colors.white),
-        ),
+    return SwipeDeleteRow(
+      key: ValueKey('countdown-${event.id}'),
+      onDelete: () => _delete(context, ref, event),
+      child: InkWell(
+        onTap: () => showCountdownFormSheet(context, event: event),
         child: Container(
-          decoration: BoxDecoration(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: const BoxDecoration(
             color: AppColors.glassSurface,
-            borderRadius: BorderRadius.circular(12),
+            border: Border(bottom: BorderSide(color: AppColors.line)),
           ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => showCountdownFormSheet(context, event: event),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-                child: Row(
+          child: Row(
+            children: [
+              SizedBox(
+                width: 74,
+                child: Text(
+                  event.countdownText(now),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: days == 0 ? 19 : (isPast ? 13 : 28),
+                    fontWeight: FontWeight.w700,
+                    color: isPast ? AppColors.sub : color,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 4,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: isPast ? AppColors.grey : color,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 74,
-                      child: Text(
-                        event.countdownText(now),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: days == 0 ? 19 : (isPast ? 13 : 28),
-                          fontWeight: FontWeight.w700,
-                          color: isPast ? AppColors.sub : color,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  event.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: isPast
-                                        ? AppColors.sub
-                                        : AppColors.ink,
-                                  ),
-                                ),
-                              ),
-                              if (event.isRepeating)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 4),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 5, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: event.repeatMode ==
-                                              CountdownRepeatMode.lunar
-                                          ? const Color(0xFFFFF1E6)
-                                          : AppColors.primaryLight,
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                    child: Text(
-                                      event.repeatMode.label,
-                                      style: TextStyle(
-                                          fontSize: 9,
-                                          color: event.repeatMode ==
-                                                  CountdownRepeatMode.lunar
-                                              ? const Color(0xFFE8862A)
-                                              : AppColors.primary,
-                                          fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                ),
-                              if (event.pinToWidget && !isPast)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 5, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: const Text('置顶',
-                                      style: TextStyle(
-                                          fontSize: 9,
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w600)),
-                                ),
-                            ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            event.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: isPast ? AppColors.sub : AppColors.ink,
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(event.dateLabel,
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.sub)),
-                          if (event.note.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(event.note,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 10.5, color: AppColors.sub)),
-                          ],
+                        ),
+                        if (event.isRepeating) ...[
+                          const SizedBox(width: 6),
+                          _pill(
+                            event.repeatMode.label,
+                            background: event.repeatMode ==
+                                    CountdownRepeatMode.lunar
+                                ? const Color(0xFFFFF1E6)
+                                : AppColors.primaryLight,
+                            foreground: event.repeatMode ==
+                                    CountdownRepeatMode.lunar
+                                ? const Color(0xFFE8862A)
+                                : AppColors.primary,
+                          ),
                         ],
-                      ),
+                        if (event.pinToWidget && !isPast) ...[
+                          const SizedBox(width: 4),
+                          _pill('置顶',
+                              background: AppColors.primaryLight,
+                              foreground: AppColors.primary),
+                        ],
+                      ],
                     ),
+                    const SizedBox(height: 3),
+                    Text(event.dateLabel,
+                        style: const TextStyle(
+                            fontSize: 11.5, color: AppColors.sub)),
+                    if (event.note.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(event.note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.sub)),
+                    ],
                   ],
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _pill(String text,
+      {required Color background, required Color foreground}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 9, color: foreground, fontWeight: FontWeight.w600)),
     );
   }
 }

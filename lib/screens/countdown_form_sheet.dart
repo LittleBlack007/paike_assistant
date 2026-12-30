@@ -314,26 +314,25 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
         const SizedBox(height: 16),
         _fieldLabel('重复'),
         const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: const Color(0x0F4F6EF7),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              for (final mode in const [
-                CountdownRepeatMode.none,
-                CountdownRepeatMode.lunar,
-                CountdownRepeatMode.solar,
-              ])
-                _repeatTab(
-                  mode.label,
-                  _repeatMode == mode,
-                  () => setState(() => _repeatMode = mode),
-                ),
-            ],
-          ),
+        CupertinoSlidingSegmentedControl<CountdownRepeatMode>(
+          groupValue: _repeatMode,
+          children: const {
+            CountdownRepeatMode.none: Padding(
+              padding: EdgeInsets.symmetric(vertical: 7),
+              child: Text('不重复', style: TextStyle(fontSize: 12.5)),
+            ),
+            CountdownRepeatMode.lunar: Padding(
+              padding: EdgeInsets.symmetric(vertical: 7),
+              child: Text('农历重复', style: TextStyle(fontSize: 12.5)),
+            ),
+            CountdownRepeatMode.solar: Padding(
+              padding: EdgeInsets.symmetric(vertical: 7),
+              child: Text('新历重复', style: TextStyle(fontSize: 12.5)),
+            ),
+          },
+          onValueChanged: (mode) {
+            if (mode != null) setState(() => _repeatMode = mode);
+          },
         ),
         const SizedBox(height: 8),
         Text(
@@ -433,34 +432,10 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
         style: const TextStyle(fontSize: 12, color: AppColors.sub),
       );
 
-  Widget _repeatTab(String label, bool active, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: active ? AppColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? Colors.white : AppColors.sub,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _rowCard({required Widget child}) => Container(
         decoration: BoxDecoration(
           color: const Color(0xB8FFFFFF),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: child,
       );
