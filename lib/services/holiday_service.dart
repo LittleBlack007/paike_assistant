@@ -1,4 +1,5 @@
 import 'package:lunar/lunar.dart';
+import 'package:paike_assistant/utils/date_utils.dart';
 
 /// 节假日信息：日历与桌面小组件共用。
 class HolidayInfo {
@@ -15,11 +16,7 @@ class HolidayInfo {
   }) : shortName = shortName ?? name;
 
   /// 距离该节假日的自然日天数；当天为 0，已过去为负数。
-  int daysUntil(DateTime now) {
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(date.year, date.month, date.day);
-    return target.difference(today).inDays;
-  }
+  int daysUntil(DateTime now) => DateUtilsX.daysBetween(now, date);
 
   String get dateLabel =>
       '${date.year}.${date.month.toString().padLeft(2, '0')}.'
@@ -147,6 +144,8 @@ class HolidayService {
   /// 指定年份的全部展示节日，按日期升序。
   static List<HolidayInfo> holidaysInYear(int year) {
     return _yearCache.putIfAbsent(year, () {
+      // 常用范围为四年，额外保留两年供跨年切换，避免长期运行时无限增长。
+      if (_yearCache.length >= 6) _yearCache.remove(_yearCache.keys.first);
       final items = <HolidayInfo>[];
       for (var month = 1; month <= 12; month++) {
         final daysInMonth = DateTime(year, month + 1, 0).day;

@@ -94,6 +94,8 @@ class ScheduleService {
     required List<CourseTemplate> templates,
     required List<Lesson> existing,
     ConflictPolicy conflictPolicy = ConflictPolicy.skip,
+    Map<String, Lesson> overrides = const {},
+    Set<String> removedIds = const {},
   }) {
     final pool = List<Lesson>.from(existing);
     final generated = <Lesson>[];
@@ -105,7 +107,9 @@ class ScheduleService {
         deletedCount++;
         continue;
       }
-      for (final candidate in lessonsForTemplateInMonth(t, month)) {
+      for (final original in lessonsForTemplateInMonth(t, month)) {
+        if (removedIds.contains(original.id)) continue;
+        final candidate = overrides[original.id] ?? original;
         final hasConflict = pool.any((e) => overlaps(e, candidate)) ||
             generated.any((g) => overlaps(g, candidate));
         if (hasConflict) {
@@ -213,7 +217,7 @@ class ScheduleService {
     final studentCounts = <String, int>{};
     for (final l in active) {
       courseCounts[l.name] = (courseCounts[l.name] ?? 0) + 1;
-      for (final sid in l.studentIds) {
+      for (final sid in l.studentIds.toSet()) {
         studentCounts[sid] = (studentCounts[sid] ?? 0) + 1;
       }
     }

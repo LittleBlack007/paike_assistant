@@ -16,7 +16,6 @@ class TemplatesScreen extends ConsumerStatefulWidget {
 }
 
 class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
-  final Set<String> _removedIds = <String>{};
   String _selectedGroup = '';
 
   Future<void> _deleteTemplate(CourseTemplate t) async {
@@ -28,7 +27,6 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
       danger: true,
     );
     if (!ok || !mounted) return;
-    setState(() => _removedIds.add(t.id));
     await ref.read(repositoryProvider).softDeleteTemplate(t.id);
     if (!mounted) return;
     refreshData(ref);
@@ -89,7 +87,7 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
                     const SizedBox(height: 2),
                     Text(
                       '${t.repeatModeLabel}：${t.scheduleText} · ${t.startTime}–${t.endTime}'
-                      ' · ${t.durationMinutes}min · 默认${t.defaultStudentIds.length}人',
+                      ' · ${t.durationMinutes} 分钟 · 默认${t.defaultStudentIds.length}人',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style:
@@ -109,8 +107,7 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
                   ],
                 ),
               ),
-              const Icon(AppIcons.forward,
-                  size: 18, color: Color(0xFFC2C7D4)),
+              const Icon(AppIcons.forward, size: 18, color: Color(0xFFC2C7D4)),
             ],
           ),
         ),
@@ -121,9 +118,7 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
   @override
   Widget build(BuildContext context) {
     final templatesAsync = ref.watch(templatesProvider);
-    final templates = (templatesAsync.value ?? const <CourseTemplate>[])
-        .where((t) => !_removedIds.contains(t.id))
-        .toList();
+    final templates = templatesAsync.value ?? const <CourseTemplate>[];
     final studentsAsync = ref.watch(allStudentsProvider);
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
@@ -142,6 +137,11 @@ class _TemplatesScreenState extends ConsumerState<TemplatesScreen> {
     }
     final hasUngrouped =
         templates.any((t) => t.groupId == null || t.groupId!.isEmpty);
+    if (_selectedGroup == kUngroupedGroup
+        ? !hasUngrouped
+        : !groupNames.containsKey(_selectedGroup)) {
+      _selectedGroup = '';
+    }
     final filtered = templates
         .where((t) => matchesGroupFilter(t.groupId, _selectedGroup))
         .toList();

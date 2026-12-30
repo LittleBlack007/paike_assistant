@@ -7,7 +7,7 @@ import 'package:paike_assistant/models/countdown_event.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
-import 'package:paike_assistant/services/widget_bridge.dart';
+import 'package:paike_assistant/services/schedule_service.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,11 +26,19 @@ final templatesProvider = FutureProvider<List<CourseTemplate>>(
     (ref) => ref.watch(repositoryProvider).getTemplates());
 final allTemplatesProvider = FutureProvider<List<CourseTemplate>>(
     (ref) => ref.watch(repositoryProvider).getTemplates(includeDeleted: true));
-final lessonsProvider = FutureProvider.family<List<Lesson>, String>(
+final lessonsProvider = FutureProvider.autoDispose.family<List<Lesson>, String>(
     (ref, month) => ref.watch(repositoryProvider).getLessons(month));
-final allLessonsProvider = FutureProvider<List<Lesson>>(
+final allLessonsProvider = FutureProvider.autoDispose<List<Lesson>>(
     (ref) => ref.watch(repositoryProvider).getAllLessons());
-final lessonProvider = FutureProvider.family<Lesson?, String>(
+final monthlyStatsProvider =
+    FutureProvider.autoDispose.family<LessonStats, String>((ref, month) async {
+  final (lessons, students) = await (
+    ref.watch(lessonsProvider(month).future),
+    ref.watch(allStudentsProvider.future),
+  ).wait;
+  return ScheduleService.computeStats(month, lessons, students);
+});
+final lessonProvider = FutureProvider.autoDispose.family<Lesson?, String>(
     (ref, id) => ref.watch(repositoryProvider).getLesson(id));
 final countdownsProvider = FutureProvider<List<CountdownEvent>>(
     (ref) => ref.watch(repositoryProvider).getCountdowns());
@@ -40,89 +48,57 @@ final selectedMonthProvider =
 final courseFilterProvider = StateProvider<List<String>>((ref) => <String>[]);
 
 class SettingsNotifier extends StateNotifier<AppSettings> {
-  int _writeVersion = 0;
+  final Future<SharedPreferences> _prefs = SharedPreferences.getInstance();
 
   SettingsNotifier() : super(const AppSettings()) {
-    _load();
+    _prefs.then(_readSettings);
   }
 
-  Future<void> _load() async {
-    final versionAtStart = _writeVersion;
-    final prefs = await SharedPreferences.getInstance();
-    // The notifier can be updated before SharedPreferences finishes loading.
-    // Do not let the older persisted value overwrite a newer in-memory edit.
-    if (!mounted || versionAtStart != _writeVersion) return;
-    state = AppSettings(
-      teacherName: prefs.getString('teacher_name') ?? '小飞侠',
-      orgName: prefs.getString('org_name') ?? '阳光艺术中心 · 授课老师',
-      reminderMinutes: prefs.getInt('reminder_minutes') ?? 15,
-      cloudBackupEnabled: prefs.getBool('cloud_backup_enabled') ?? false,
-    );
+  void _readSettings(SharedPreferences prefs) {
+    if (!mounted) return;
+    state = AppSettings.fromMap({
+      for (final key in const AppSettings().toMap().keys) key: prefs.get(key),
+    });
   }
 
   Future<void> updateProfile({String? teacherName, String? orgName}) async {
-    final version = ++_writeVersion;
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted || version != _writeVersion) return;
-    final nextTeacherName = teacherName == null || teacherName.trim().isEmpty
-        ? state.teacherName
-        : teacherName.trim();
-    final next = AppSettings(
-      teacherName: nextTeacherName,
-      orgName: orgName?.trim() ?? state.orgName,
-      reminderMinutes: state.reminderMinutes,
-      cloudBackupEnabled: state.cloudBackupEnabled,
-    );
-    await prefs.setString('teacher_name', next.teacherName);
-    await prefs.setString('org_name', next.orgName);
-    state = next;
+    final prefs = await _prefs;
+    if (!mounted) return;
+    // 仅写本次修改的字段，避免用尚未加载的默认值覆盖原有资料。
+    await Future.wait([
+      if (teacherName != null && teacherName.trim().isNotEmpty)
+        prefs.setString('teacher_name', teacherName.trim()),
+      if (orgName != null) prefs.setString('org_name', orgName.trim()),
+    ]);
+    _readSettings(prefs);
   }
 
   Future<void> setReminderMinutes(int minutes) async {
-    final version = ++_writeVersion;
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted || version != _writeVersion) return;
+    final prefs = await _prefs;
+    if (!mounted) return;
     await prefs.setInt('reminder_minutes', minutes);
-    state = AppSettings(
-      teacherName: state.teacherName,
-      orgName: state.orgName,
-      reminderMinutes: minutes,
-      cloudBackupEnabled: state.cloudBackupEnabled,
-    );
+    _readSettings(prefs);
   }
 
   Future<void> setCloudBackup(bool enabled) async {
-    final version = ++_writeVersion;
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted || version != _writeVersion) return;
+    final prefs = await _prefs;
+    if (!mounted) return;
     await prefs.setBool('cloud_backup_enabled', enabled);
-    state = AppSettings(
-      teacherName: state.teacherName,
-      orgName: state.orgName,
-      reminderMinutes: state.reminderMinutes,
-      cloudBackupEnabled: enabled,
-    );
+    _readSettings(prefs);
   }
 }
 
 final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettings>(
     (ref) => SettingsNotifier());
 
-void refreshData(WidgetRef ref) {
+void refreshData(WidgetRef ref, {bool includeCountdowns = false}) {
   ref.invalidate(groupsProvider);
   ref.invalidate(studentsProvider);
   ref.invalidate(allStudentsProvider);
   ref.invalidate(templatesProvider);
   ref.invalidate(allTemplatesProvider);
   ref.invalidate(lessonsProvider);
+  ref.invalidate(lessonProvider);
   ref.invalidate(allLessonsProvider);
-  ref.invalidate(countdownsProvider);
-  ref.read(repositoryProvider).getCountdowns().then(
-        (events) => WidgetBridge.syncHolidayCountdown(countdowns: events),
-      ).catchError((Object _) {});
-}
-
-void refreshLesson(WidgetRef ref, String id) {
-  ref.invalidate(lessonProvider(id));
-  refreshData(ref);
+  if (includeCountdowns) ref.invalidate(countdownsProvider);
 }

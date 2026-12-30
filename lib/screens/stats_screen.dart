@@ -2,59 +2,54 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/services/export_service.dart';
-import 'package:paike_assistant/services/schedule_service.dart';
 import 'package:paike_assistant/state/app_providers.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:paike_assistant/widgets/common.dart';
 
-class StatsScreen extends ConsumerWidget {
-  const StatsScreen({super.key});
-
-  Future<void> _export(BuildContext context, WidgetRef ref, bool excel) async {
-    final monthKey = DateUtilsX.monthKey(ref.read(selectedMonthProvider));
-    final stats = ScheduleService.computeStats(
-      monthKey,
-      ref.read(allLessonsProvider).value ?? const [],
-      ref.read(allStudentsProvider).value ?? const <Student>[],
-    );
+Future<void> exportMonthlyData(
+    BuildContext context, WidgetRef ref, bool excel) async {
+  final monthKey = DateUtilsX.monthKey(ref.read(selectedMonthProvider));
+  try {
+    final stats = await ref.read(monthlyStatsProvider(monthKey).future);
     final path = excel
         ? await ExportService.exportExcel(stats)
         : await ExportService.exportCsv(stats);
     if (!context.mounted) return;
     showToast(context, '已导出：${path.split(Platform.pathSeparator).last}');
     await ExportService.shareFile(path);
+  } catch (_) {
+    if (context.mounted) showToast(context, '导出或分享失败，请重试');
   }
+}
+
+class StatsScreen extends ConsumerWidget {
+  const StatsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(selectedMonthProvider);
     final monthKey = DateUtilsX.monthKey(month);
-    final allLessonsAsync = ref.watch(allLessonsProvider);
-    final allStudentsAsync = ref.watch(allStudentsProvider);
-    final stats = ScheduleService.computeStats(
-      monthKey,
-      allLessonsAsync.value ?? const [],
-      allStudentsAsync.value ?? const <Student>[],
-    );
-    final templates = ref.watch(allTemplatesProvider).value ?? const [];
-    final courseColors = {for (final t in templates) t.name: t.color};
-    final studentNames = {for (final s in stats.students) s.id: s.name};
-    final maxCourse =
-        stats.byCourse.values.fold<int>(0, (a, b) => a > b ? a : b);
-
-    if ((allLessonsAsync.isLoading && !allLessonsAsync.hasValue) ||
-        (allStudentsAsync.isLoading && !allStudentsAsync.hasValue)) {
+    final statsAsync = ref.watch(monthlyStatsProvider(monthKey));
+    if (statsAsync.isLoading || statsAsync.hasError) {
       return Scaffold(
         appBar: AppNavBar(
           title: '月度统计',
           onBack: () => popOrGo(context, '/calendar'),
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+            child: statsAsync.isLoading
+                ? const CircularProgressIndicator()
+                : const EmptyHint('统计加载失败，请返回重试')),
       );
     }
+    final stats = statsAsync.requireValue;
+    final templates = ref.watch(allTemplatesProvider).valueOrNull ?? const [];
+    final courseColors = {for (final t in templates) t.name: t.color};
+    final studentNames = {for (final s in stats.students) s.id: s.name};
+    final maxCourse =
+        stats.byCourse.values.fold<int>(0, (a, b) => a > b ? a : b);
 
     return Scaffold(
       appBar: AppNavBar(
@@ -198,14 +193,14 @@ class StatsScreen extends ConsumerWidget {
                   child: AppButton(
                     text: '导出 Excel',
                     style: AppButtonStyle.outline,
-                    onPressed: () => _export(context, ref, true),
+                    onPressed: () => exportMonthlyData(context, ref, true),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: AppButton(
                     text: '导出 CSV',
-                    onPressed: () => _export(context, ref, false),
+                    onPressed: () => exportMonthlyData(context, ref, false),
                   ),
                 ),
               ],

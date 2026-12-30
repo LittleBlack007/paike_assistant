@@ -6,12 +6,15 @@ class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
 
-  Database? _db;
+  Future<Database>? _database;
 
-  Future<Database> get database async {
-    _db ??= await _open();
-    return _db!;
-  }
+  // 首帧多个页面会同时查询，缓存正在打开的连接，失败后允许重试。
+  Future<Database> get database => _database ??= _open().catchError(
+        (Object error, StackTrace stack) {
+          _database = null;
+          Error.throwWithStackTrace(error, stack);
+        },
+      );
 
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
@@ -218,7 +221,8 @@ class AppDatabase {
   }
 
   Future<void> close() async {
-    await _db?.close();
-    _db = null;
+    final database = await _database;
+    _database = null;
+    await database?.close();
   }
 }

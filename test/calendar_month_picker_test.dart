@@ -35,6 +35,7 @@ void main() {
       ProviderScope(
         overrides: [
           repositoryProvider.overrideWithValue(_EmptyRepository()),
+          selectedMonthProvider.overrideWith((ref) => DateTime(2026, 12)),
         ],
         child: const MaterialApp(home: CalendarScreen()),
       ),

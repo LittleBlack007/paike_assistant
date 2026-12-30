@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paike_assistant/models/countdown_event.dart';
 
 void main() {
+  test('重复日程不会倒推到首次目标日期之前', () {
+    for (final mode in [CountdownRepeatMode.solar, CountdownRepeatMode.lunar]) {
+      final event = CountdownEvent.create(
+        title: '周年纪念',
+        targetDate: '2027-10-01',
+        repeatMode: mode,
+      );
+      expect(event.nextDate(DateTime(2026, 1)), DateTime(2027, 10, 1));
+    }
+  });
+
   test('computes calendar-day countdown and text', () {
     final event = CountdownEvent.create(
       title: '  期末考  ',

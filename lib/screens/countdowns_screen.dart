@@ -21,7 +21,7 @@ class CountdownsScreen extends ConsumerWidget {
     if (!ok || !context.mounted) return;
     await ref.read(repositoryProvider).deleteCountdown(event.id);
     if (!context.mounted) return;
-    refreshData(ref);
+    ref.invalidate(countdownsProvider);
     showToast(context, '已删除倒计时');
   }
 
@@ -35,11 +35,12 @@ class CountdownsScreen extends ConsumerWidget {
       danger: true,
     );
     if (!ok || !context.mounted) return;
+    final repo = ref.read(repositoryProvider);
     for (final event in past) {
-      await ref.read(repositoryProvider).deleteCountdown(event.id);
+      await repo.deleteCountdown(event.id);
     }
     if (!context.mounted) return;
-    refreshData(ref);
+    ref.invalidate(countdownsProvider);
     showToast(context, '已清理 ${past.length} 条倒计时');
   }
 

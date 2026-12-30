@@ -17,13 +17,7 @@ class DayLessonsScreen extends ConsumerWidget {
   const DayLessonsScreen({super.key, this.dateKey});
 
   Future<void> _pickDate(BuildContext context, DateTime current) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      helpText: '选择日期',
-    );
+    final picked = await showAppDatePicker(context, initialDate: current);
     if (picked != null && context.mounted) {
       context.go('/calendar/day?date=${DateUtilsX.dateKey(picked)}');
     }
@@ -37,10 +31,16 @@ class DayLessonsScreen extends ConsumerWidget {
         ref.watch(lessonsProvider(DateUtilsX.monthKey(date))).value ??
             const <Lesson>[];
     final studentsAsync = ref.watch(allStudentsProvider);
-    final countdowns = (ref.watch(countdownsProvider).value ??
-            const <CountdownEvent>[])
-        .where((c) => c.targetDate == key)
-        .toList();
+    final countdowns =
+        (ref.watch(countdownsProvider).value ?? const <CountdownEvent>[])
+            .where((c) => DateUtilsX.sameDay(c.nextDate(date), date))
+            .toList();
+    final days = DateUtilsX.daysBetween(DateTime.now(), date);
+    final relativeDate = days == 0
+        ? '今天'
+        : days > 0
+            ? '还有 $days 天'
+            : '已过 ${-days} 天';
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
     };
@@ -95,14 +95,14 @@ class DayLessonsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 8, left: 2),
                 child: Row(
                   children: [
-                    Icon(AppIcons.clock,
-                        size: 15, color: event.colorValue),
+                    Icon(AppIcons.clock, size: 15, color: event.colorValue),
                     const SizedBox(width: 6),
-                    Text('${event.title} · ${event.countdownText(date)}',
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: event.colorValue)),
+                    Expanded(
+                        child: Text('${event.title} · $relativeDate',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: event.colorValue))),
                   ],
                 ),
               ),

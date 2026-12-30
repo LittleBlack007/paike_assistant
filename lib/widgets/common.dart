@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/app_group.dart';
+import 'package:paike_assistant/models/student.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 
@@ -385,6 +386,29 @@ class AppInput extends StatelessWidget {
   }
 }
 
+Future<String?> showAppTimePicker(
+  BuildContext context, {
+  required String value,
+  String title = '选择时间',
+}) {
+  final initial = DateUtilsX.parseTimeOfDay(value);
+  var selected = initial;
+  return showCupertinoModalPopup<String>(
+    context: context,
+    builder: (ctx) => _CupertinoPickerSheet(
+      title: title,
+      onCancel: () => Navigator.pop(ctx),
+      onDone: () => Navigator.pop(ctx, DateUtilsX.formatTimeOfDay(selected)),
+      child: CupertinoDatePicker(
+        mode: CupertinoDatePickerMode.time,
+        initialDateTime: DateTime(2000, 1, 1, initial.hour, initial.minute),
+        use24hFormat: true,
+        onDateTimeChanged: (date) => selected = TimeOfDay.fromDateTime(date),
+      ),
+    ),
+  );
+}
+
 class TimeField extends StatelessWidget {
   final String label;
   final String value;
@@ -398,29 +422,9 @@ class TimeField extends StatelessWidget {
   });
 
   Future<void> _pick(BuildContext context) async {
-    final initial = DateUtilsX.parseTimeOfDay(value);
-    final picked = await showCupertinoModalPopup<TimeOfDay>(
-      context: context,
-      builder: (ctx) {
-        var selected = initial;
-        return _CupertinoPickerSheet(
-          title: '选择$label',
-          onCancel: () => Navigator.pop(ctx),
-          onDone: () => Navigator.pop(ctx, selected),
-          child: CupertinoDatePicker(
-            mode: CupertinoDatePickerMode.time,
-            initialDateTime: DateTime(2000, 1, 1, initial.hour, initial.minute),
-            use24hFormat: true,
-            onDateTimeChanged: (date) {
-              selected = TimeOfDay.fromDateTime(date);
-            },
-          ),
-        );
-      },
-    );
-    if (picked != null && context.mounted) {
-      onChanged(DateUtilsX.formatTimeOfDay(picked));
-    }
+    final picked =
+        await showAppTimePicker(context, value: value, title: '选择$label');
+    if (picked != null && context.mounted) onChanged(picked);
   }
 
   @override
@@ -450,6 +454,31 @@ class TimeField extends StatelessWidget {
   }
 }
 
+Future<DateTime?> showAppDatePicker(
+  BuildContext context, {
+  required DateTime initialDate,
+  String title = '选择日期',
+}) {
+  var selected = DateUtils.dateOnly(initialDate);
+  return showCupertinoModalPopup<DateTime>(
+    context: context,
+    builder: (ctx) => _CupertinoPickerSheet(
+      title: title,
+      onCancel: () => Navigator.pop(ctx),
+      onDone: () => Navigator.pop(ctx, selected),
+      child: CupertinoDatePicker(
+        mode: CupertinoDatePickerMode.date,
+        initialDateTime: selected,
+        minimumDate:
+            DateTime(initialDate.year < 2000 ? initialDate.year : 2000),
+        maximumDate:
+            DateTime(initialDate.year > 2100 ? initialDate.year : 2100, 12, 31),
+        onDateTimeChanged: (date) => selected = date,
+      ),
+    ),
+  );
+}
+
 class DateField extends StatelessWidget {
   final String label;
   final DateTime value;
@@ -463,24 +492,8 @@ class DateField extends StatelessWidget {
   });
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await showCupertinoModalPopup<DateTime>(
-      context: context,
-      builder: (ctx) {
-        var selected = value;
-        return _CupertinoPickerSheet(
-          title: '选择$label',
-          onCancel: () => Navigator.pop(ctx),
-          onDone: () => Navigator.pop(ctx, selected),
-          child: CupertinoDatePicker(
-            mode: CupertinoDatePickerMode.date,
-            initialDateTime: value,
-            minimumDate: DateTime(2020),
-            maximumDate: DateTime(2100),
-            onDateTimeChanged: (date) => selected = date,
-          ),
-        );
-      },
-    );
+    final picked =
+        await showAppDatePicker(context, initialDate: value, title: '选择$label');
     if (picked != null && context.mounted) {
       onChanged(picked);
     }
@@ -553,10 +566,10 @@ class _CupertinoPickerSheet extends StatelessWidget {
                   child: Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: CupertinoTheme.of(context)
+                        .textTheme
+                        .navTitleTextStyle
+                        .copyWith(inherit: false, fontSize: 16),
                   ),
                 ),
                 CupertinoButton(
@@ -682,6 +695,41 @@ class _SwipeDeleteRowState extends State<SwipeDeleteRow>
       },
     );
   }
+}
+
+Future<void> showLessonStudentPicker(
+  BuildContext context, {
+  required String title,
+  required List<Student> students,
+  required List<String> selectedIds,
+  required ValueChanged<List<String>> onChanged,
+}) {
+  final selected = selectedIds.toSet();
+  return showAppBottomSheet(
+    context,
+    title: title,
+    child: StatefulBuilder(
+      builder: (context, setSheetState) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final student in students)
+            if (!student.isDeleted || selected.contains(student.id))
+              ChipToggle(
+                label:
+                    student.isDeleted ? '${student.name}(已移除)' : student.name,
+                selected: selected.contains(student.id),
+                onTap: () {
+                  setSheetState(() {
+                    if (!selected.remove(student.id)) selected.add(student.id);
+                  });
+                  onChanged(selected.toList());
+                },
+              ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ChipToggle extends StatelessWidget {

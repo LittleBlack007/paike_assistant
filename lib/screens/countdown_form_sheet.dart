@@ -36,6 +36,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
   late String _color;
   late bool _pinToWidget;
   late CountdownRepeatMode _repeatMode;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -59,113 +60,18 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
   }
 
   Future<void> _pickDate() async {
-    var picked = _date;
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (ctx) => Container(
-        height: 260,
-        color: Colors.white,
-        child: Column(
-          children: [
-            SizedBox(
-              height: 44,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('取消', style: TextStyle(fontSize: 14)),
-                  ),
-                  const Text('选择日期',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    onPressed: () {
-                      setState(() => _date = picked);
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('完成',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: CupertinoDatePicker(
-                mode: CupertinoDatePickerMode.date,
-                initialDateTime: _date,
-                minimumDate: DateTime(2000),
-                maximumDate: DateTime(2100),
-                onDateTimeChanged: (value) => picked = value,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final picked = await showAppDatePicker(context, initialDate: _date);
+    if (picked != null && mounted) setState(() => _date = picked);
   }
 
   Future<void> _pickTime() async {
-    var picked = DateUtilsX.parseTimeOfDay(_time.isEmpty ? '09:00' : _time);
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (ctx) => Container(
-        height: 220,
-        color: Colors.white,
-        child: Column(
-          children: [
-            SizedBox(
-              height: 44,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('取消', style: TextStyle(fontSize: 14)),
-                  ),
-                  const Text('选择时间',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  CupertinoButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    onPressed: () {
-                      setState(() =>
-                          _time = DateUtilsX.formatTimeOfDay(picked));
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('完成',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: CupertinoDatePicker(
-                mode: CupertinoDatePickerMode.time,
-                initialDateTime: DateTime(
-                  _date.year,
-                  _date.month,
-                  _date.day,
-                  picked.hour,
-                  picked.minute,
-                ),
-                onDateTimeChanged: (value) => picked = DateUtilsX.parseTimeOfDay(
-                    DateUtilsX.formatTimeOfDay(TimeOfDay(
-                        hour: value.hour, minute: value.minute))),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final picked = await showAppTimePicker(context,
+        value: _time.isEmpty ? '09:00' : _time);
+    if (picked != null && mounted) setState(() => _time = picked);
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final title = _title.text.trim();
     if (title.isEmpty) {
       showToast(context, '请填写日程名称');
@@ -193,9 +99,17 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
             pinToWidget: _pinToWidget,
             repeatMode: _repeatMode,
           );
-    await ref.read(repositoryProvider).saveCountdown(event);
+    setState(() => _saving = true);
+    try {
+      await ref.read(repositoryProvider).saveCountdown(event);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '倒计时保存失败，请重试');
+      return;
+    }
     if (!mounted) return;
-    refreshData(ref);
+    ref.invalidate(countdownsProvider);
     Navigator.pop(context);
     showToast(context, existing == null ? '已添加倒计时' : '已保存修改');
   }
@@ -213,7 +127,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
     if (!ok || !mounted) return;
     await ref.read(repositoryProvider).deleteCountdown(existing.id);
     if (!mounted) return;
-    refreshData(ref);
+    ref.invalidate(countdownsProvider);
     Navigator.pop(context);
     showToast(context, '已删除倒计时');
   }
@@ -245,7 +159,8 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(AppIcons.calendar, size: 18, color: AppColors.primary),
+                  const Icon(AppIcons.calendar,
+                      size: 18, color: AppColors.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -270,8 +185,7 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
                 const Icon(AppIcons.clock, size: 18, color: AppColors.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('包含具体时间',
-                      style: TextStyle(fontSize: 13.5)),
+                  child: Text('包含具体时间', style: TextStyle(fontSize: 13.5)),
                 ),
                 CupertinoSwitch(
                   value: _withTime,
@@ -383,11 +297,11 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('置顶到小组件',
-                          style: TextStyle(fontSize: 13.5)),
+                      Text('置顶到小组件', style: TextStyle(fontSize: 13.5)),
                       SizedBox(height: 2),
                       Text('置顶后优先展示；未置顶的临近时也会显示',
-                          style: TextStyle(fontSize: 10.5, color: AppColors.sub)),
+                          style:
+                              TextStyle(fontSize: 10.5, color: AppColors.sub)),
                     ],
                   ),
                 ),
@@ -409,9 +323,10 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
         ),
         const SizedBox(height: 16),
         FormActionBar(
+          enabled: !_saving,
           deleteLabel: widget.event != null ? '删除' : null,
           onDelete: _delete,
-          saveLabel: '保存',
+          saveLabel: _saving ? '保存中…' : '保存',
           onSave: _save,
         ),
       ],

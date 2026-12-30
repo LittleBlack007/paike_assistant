@@ -1,64 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:paike_assistant/models/student.dart';
+import 'package:paike_assistant/screens/stats_screen.dart';
 import 'package:paike_assistant/services/export_service.dart';
-import 'package:paike_assistant/services/schedule_service.dart';
 import 'package:paike_assistant/state/app_providers.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
-import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:paike_assistant/widgets/common.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-
-  Future<void> _exportData(
-      BuildContext context, WidgetRef ref, bool excel) async {
-    final monthKey = DateUtilsX.monthKey(ref.read(selectedMonthProvider));
-    final stats = ScheduleService.computeStats(
-      monthKey,
-      ref.read(allLessonsProvider).value ?? const [],
-      ref.read(allStudentsProvider).value ?? const <Student>[],
-    );
-    final path = excel
-        ? await ExportService.exportExcel(stats)
-        : await ExportService.exportCsv(stats);
-    if (!context.mounted) return;
-    showToast(context, '已导出：${path.split(Platform.pathSeparator).last}');
-    await ExportService.shareFile(path);
-  }
-
-  Future<void> _editProfile(
-      BuildContext context, WidgetRef ref, String name, String org) async {
-    final nameCtrl = TextEditingController(text: name);
-    final orgCtrl = TextEditingController(text: org);
-    await showAppBottomSheet(
-      context,
-      title: '编辑个人信息',
-      child: Column(
-        children: [
-          AppInput(label: '老师姓名', controller: nameCtrl, required: true),
-          AppInput(label: '机构 / 身份', controller: orgCtrl),
-          AppButton(
-            text: '保存',
-            block: true,
-            onPressed: () async {
-              await ref.read(settingsProvider.notifier).updateProfile(
-                    teacherName: nameCtrl.text,
-                    orgName: orgCtrl.text,
-                  );
-              if (context.mounted) {
-                Navigator.pop(context);
-                showToast(context, '个人信息已更新');
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,7 +22,7 @@ class SettingsScreen extends ConsumerWidget {
         : settings.orgName.trim();
     final reminderLabel = settings.reminderMinutes == 0
         ? '不提醒'
-        : '课前${settings.reminderMinutes}min';
+        : '课前 ${settings.reminderMinutes} 分钟';
 
     return Scaffold(
       appBar: const AppNavBar(title: '我的'),
@@ -82,7 +32,11 @@ class SettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
           children: [
             InkWell(
-              onTap: () => _editProfile(context, ref, teacherName, orgName),
+              onTap: () => showAppBottomSheet(
+                context,
+                title: '编辑个人信息',
+                child: const _ProfileForm(),
+              ),
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 padding: const EdgeInsets.all(16),
@@ -155,7 +109,7 @@ class SettingsScreen extends ConsumerWidget {
                             block: true,
                             onPressed: () {
                               Navigator.pop(context);
-                              _exportData(context, ref, true);
+                              exportMonthlyData(context, ref, true);
                             },
                           ),
                           const SizedBox(height: 10),
@@ -165,7 +119,7 @@ class SettingsScreen extends ConsumerWidget {
                             block: true,
                             onPressed: () {
                               Navigator.pop(context);
-                              _exportData(context, ref, false);
+                              exportMonthlyData(context, ref, false);
                             },
                           ),
                         ],
@@ -200,7 +154,8 @@ class SettingsScreen extends ConsumerWidget {
                               final ok = await showConfirm(
                                 context,
                                 title: '恢复备份',
-                                message: '恢复将覆盖本机现有的全部学生、模板与排课数据，确定继续？',
+                                message:
+                                    '恢复将覆盖本机学生、分组、模板和排课。若备份包含倒计时，也将一并覆盖。确定继续？',
                                 confirmText: '恢复',
                                 danger: true,
                               );
@@ -211,7 +166,10 @@ class SettingsScreen extends ConsumerWidget {
                                 if (!context.mounted) return;
                                 Navigator.pop(context);
                                 if (done) {
-                                  refreshData(ref);
+                                  ref
+                                      .read(courseFilterProvider.notifier)
+                                      .state = [];
+                                  refreshData(ref, includeCountdowns: true);
                                   showToast(context, '备份已恢复');
                                 }
                               } catch (_) {
@@ -272,8 +230,8 @@ class SettingsScreen extends ConsumerWidget {
                       trailing: Text(reminderLabel,
                           style: const TextStyle(
                               fontSize: 12, color: AppColors.primary))),
-                  _cell(context, '机构管理（V2）',
-                      () => showToast(context, '机构管理员看板将在 V2 版本开放'),
+                  _cell(context, '机构管理（暂未开放）',
+                      () => showToast(context, '机构管理员看板将在后续版本开放'),
                       leading: AppIcons.business),
                   _cell(context, '关于 / 帮助', () {
                     showAboutDialog(
@@ -328,4 +286,60 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _ProfileForm extends ConsumerStatefulWidget {
+  const _ProfileForm();
+
+  @override
+  ConsumerState<_ProfileForm> createState() => _ProfileFormState();
+}
+
+class _ProfileFormState extends ConsumerState<_ProfileForm> {
+  late final TextEditingController _name;
+  late final TextEditingController _org;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = ref.read(settingsProvider);
+    _name = TextEditingController(text: settings.teacherName);
+    _org = TextEditingController(text: settings.orgName);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _org.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(settingsProvider.notifier).updateProfile(
+            teacherName: _name.text,
+            orgName: _org.text,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '个人信息保存失败，请重试');
+      return;
+    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    showToast(context, '个人信息已更新');
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          AppInput(label: '老师姓名', controller: _name, required: true),
+          AppInput(label: '机构 / 身份', controller: _org),
+          AppButton(text: '保存', block: true, onPressed: _saving ? null : _save),
+        ],
+      );
 }

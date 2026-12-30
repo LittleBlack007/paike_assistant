@@ -108,8 +108,9 @@ class HolidayWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_footer, buildFooter(prefs, days, isSmall))
             }
 
-            val launch = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            // 与桌面图标使用同一个启动入口，重复点击时复用现有任务和顶部 Activity。
+            val launch = Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             var flags = PendingIntent.FLAG_UPDATE_CURRENT
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

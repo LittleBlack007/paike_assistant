@@ -20,7 +20,13 @@ import 'package:paike_assistant/screens/template_form_screen.dart';
 import 'package:paike_assistant/screens/templates_screen.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 
-final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final router = _createRouter();
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+GoRouter _createRouter() => GoRouter(
       initialLocation: '/calendar',
       routes: [
         StatefulShellRoute.indexedStack(
@@ -116,7 +122,7 @@ final appRouterProvider = Provider<GoRouter>((ref) => GoRouter(
           ],
         ),
       ],
-    ));
+    );
 
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;

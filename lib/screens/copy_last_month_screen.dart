@@ -9,62 +9,69 @@ import 'package:paike_assistant/utils/date_utils.dart';
 import 'package:paike_assistant/widgets/calendar_view.dart';
 import 'package:paike_assistant/widgets/common.dart';
 
-class CopyLastMonthScreen extends ConsumerWidget {
+class CopyLastMonthScreen extends ConsumerStatefulWidget {
   const CopyLastMonthScreen({super.key});
 
+  @override
+  ConsumerState<CopyLastMonthScreen> createState() =>
+      _CopyLastMonthScreenState();
+}
+
+class _CopyLastMonthScreenState extends ConsumerState<CopyLastMonthScreen> {
+  bool _saving = false;
+
   Future<void> _execute(
-    BuildContext context,
-    WidgetRef ref,
-    CopyPolicy policy,
-  ) async {
-    final month = ref.read(selectedMonthProvider);
-    final monthKey = DateUtilsX.monthKey(month);
-    final allLessons = ref.read(allLessonsProvider).value ?? const <Lesson>[];
-    final templates = ref.read(allTemplatesProvider).value ?? const [];
-    if (!ref.read(allLessonsProvider).hasValue ||
-        !ref.read(allTemplatesProvider).hasValue) {
-      showToast(context, '数据加载中，请稍后再试');
+      String month, CopyResult result, CopyPolicy policy) async {
+    if (_saving || result.lessons.isEmpty) return;
+    setState(() => _saving = true);
+    final int inserted;
+    try {
+      inserted = await ref.read(repositoryProvider).commitCopy(
+            month: month,
+            copied: result.lessons,
+            policy: policy,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '复制失败，原课表已保留，请重试');
       return;
     }
-
-    final result = ScheduleService.copyLastMonthLessons(
-      targetMonth: month,
-      allLessons: allLessons,
-      templates: templates,
-    );
-    await ref.read(repositoryProvider).commitCopy(
-          month: monthKey,
-          copied: result.lessons,
-          policy: policy,
-        );
-    if (!context.mounted) return;
+    if (!mounted) return;
     refreshData(ref);
     final skipped = result.skippedTemplates.isEmpty
         ? ''
         : '（跳过已删除/指定日期模板：${result.skippedTemplates.join('、')}）';
-    showToast(context, '已复制 ${result.lessons.length} 节课$skipped');
+    showToast(
+        context, inserted == 0 ? '这些课程已复制，无需追加' : '已复制 $inserted 节课$skipped');
     popOrGo(context, '/calendar');
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final month = ref.watch(selectedMonthProvider);
     final monthKey = DateUtilsX.monthKey(month);
     final previous = DateUtilsX.addMonths(month, -1);
-    final lessonsAsync = ref.watch(lessonsProvider(monthKey));
-    final lessons = lessonsAsync.value ?? const <Lesson>[];
     final allLessonsAsync = ref.watch(allLessonsProvider);
     final allTemplatesAsync = ref.watch(allTemplatesProvider);
     final studentsAsync = ref.watch(allStudentsProvider);
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
     };
-    final allLessons = allLessonsAsync.value ?? const <Lesson>[];
-    final ready = allLessonsAsync.hasValue && allTemplatesAsync.hasValue;
-    final currentCount = allLessons
-        .where((l) =>
-            DateUtilsX.monthKey(DateUtilsX.parseDate(l.date)) == monthKey)
-        .length;
+    final allLessons = allLessonsAsync.valueOrNull ?? const <Lesson>[];
+    final lessons =
+        allLessons.where((l) => l.date.startsWith('$monthKey-')).toList();
+    final failed = allLessonsAsync.hasError || allTemplatesAsync.hasError;
+    final ready =
+        !failed && !allLessonsAsync.isLoading && !allTemplatesAsync.isLoading;
+    final result = ready
+        ? ScheduleService.copyLastMonthLessons(
+            targetMonth: month,
+            allLessons: allLessons,
+            templates: allTemplatesAsync.requireValue,
+          )
+        : const CopyResult(lessons: []);
+    final canCopy = result.lessons.isNotEmpty && !_saving;
 
     return Scaffold(
       appBar: AppNavBar(
@@ -76,14 +83,15 @@ class CopyLastMonthScreen extends ConsumerWidget {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: CalendarView(
+              child: SingleChildScrollView(
+                  child: CalendarView(
                 month: month,
                 lessons: lessons,
                 studentNames: studentNames,
                 filterTemplateIds: const [],
                 onDayTap: (_) {},
                 onLessonLongPress: (_) {},
-              ),
+              )),
             ),
           ),
           Container(
@@ -102,21 +110,24 @@ class CopyLastMonthScreen extends ConsumerWidget {
                   Text(
                     ready
                         ? '复制 ${DateUtilsX.monthLabel(previous)} 排课到 ${DateUtilsX.monthLabel(month)}？'
-                        : '正在准备复制数据…',
+                        : failed
+                            ? '无法读取课表，请返回重试'
+                            : '正在准备复制数据…',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    ready
-                        ? '按「星期几 + 时间」平移日期；已删除的模板与指定日期模板自动跳过。\n'
-                            '${currentCount > 0 ? '当月已有 $currentCount 条记录，请选择处理方式：' : '当月暂无排课，将直接生成：'}'
-                        : '正在加载课程和模板，请稍候。',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppColors.sub, height: 1.5),
-                  ),
+                  if (ready)
+                    Text(
+                      result.lessons.isEmpty
+                          ? '上月没有可复制的课程。已删除的模板和指定日期模板会自动跳过。'
+                          : '按星期和时间可复制 ${result.lessons.length} 节课。\n'
+                              '${lessons.isNotEmpty ? '追加会保留原课表，覆盖将删除当月全部 ${lessons.length} 条记录。' : '当月暂无排课。'}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.sub, height: 1.5),
+                    ),
                   const SizedBox(height: 18),
                   Row(
                     children: [
@@ -124,32 +135,38 @@ class CopyLastMonthScreen extends ConsumerWidget {
                         child: AppButton(
                           text: '取消',
                           style: AppButtonStyle.ghost,
-                          height: 36,
-                          onPressed: () => popOrGo(context, '/calendar'),
+                          height: 44,
+                          onPressed: _saving
+                              ? null
+                              : () => popOrGo(context, '/calendar'),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: AppButton(
-                          text: '追加',
-                          style: AppButtonStyle.outline,
-                          height: 36,
-                          onPressed: ready
-                              ? () => _execute(context, ref, CopyPolicy.append)
-                              : null,
+                      if (result.lessons.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: AppButton(
+                            text: '追加',
+                            style: AppButtonStyle.outline,
+                            height: 44,
+                            onPressed: canCopy
+                                ? () => _execute(
+                                    monthKey, result, CopyPolicy.append)
+                                : null,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: AppButton(
-                          text: '覆盖',
-                          height: 36,
-                          onPressed: ready
-                              ? () =>
-                                  _execute(context, ref, CopyPolicy.overwrite)
-                              : null,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: AppButton(
+                            text: '覆盖',
+                            style: AppButtonStyle.danger,
+                            height: 44,
+                            onPressed: canCopy
+                                ? () => _execute(
+                                    monthKey, result, CopyPolicy.overwrite)
+                                : null,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ],

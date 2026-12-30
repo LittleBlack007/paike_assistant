@@ -25,7 +25,7 @@ class LessonTile extends StatelessWidget {
     final dotColor =
         lesson.isCancelled ? AppColors.grey : AppColors.fromHex(lesson.color);
     final detail =
-        '${lesson.startTime}–${lesson.endTime} · ${lesson.durationMinutes}min'
+        '${lesson.startTime}–${lesson.endTime} · ${lesson.durationMinutes} 分钟'
         '${lesson.location.isEmpty ? '' : ' · ${lesson.location}'}';
     final students =
         lesson.studentIds.map((id) => studentNames[id] ?? '已移除学生').join('、');

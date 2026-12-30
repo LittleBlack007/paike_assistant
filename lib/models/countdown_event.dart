@@ -137,24 +137,22 @@ class CountdownEvent {
   DateTime nextDate([DateTime? now]) {
     final current = now ?? DateTime.now();
     final today = DateTime(current.year, current.month, current.day);
+    final first = date;
+    if (!today.isAfter(first)) return first;
     switch (repeatMode) {
       case CountdownRepeatMode.solar:
-        return _nextSolarOccurrence(date, today);
+        return _nextSolarOccurrence(first, today);
       case CountdownRepeatMode.lunar:
-        return _nextLunarOccurrence(date, today);
+        return _nextLunarOccurrence(first, today);
       case CountdownRepeatMode.none:
-        return date;
+        return first;
     }
   }
 
   /// 距离目标日期的自然日天数；当天为 0，已过去为负数。
   int daysUntil([DateTime? now]) {
     final current = now ?? DateTime.now();
-    final today = DateTime(current.year, current.month, current.day);
-    final target = nextDate(current);
-    return DateTime(target.year, target.month, target.day)
-        .difference(today)
-        .inDays;
+    return DateUtilsX.daysBetween(current, nextDate(current));
   }
 
   String get dateLabel {

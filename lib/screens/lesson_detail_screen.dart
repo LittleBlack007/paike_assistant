@@ -34,7 +34,7 @@ class LessonDetailScreen extends ConsumerWidget {
               if (!ok || !context.mounted) return;
               await ref.read(repositoryProvider).deleteLesson(lessonId);
               if (!context.mounted) return;
-              refreshLesson(ref, lessonId);
+              refreshData(ref);
               showToast(context, '已删除整节课');
               popOrGo(context, '/calendar');
             },
@@ -43,7 +43,7 @@ class LessonDetailScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('加载失败：$e')),
+        error: (_, __) => const Center(child: Text('课程加载失败，请返回重试')),
         data: (lesson) {
           if (lesson == null) return const EmptyHint('课程不存在或已删除');
           return LessonDetailForm(
@@ -96,6 +96,7 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final duration = DateUtilsX.durationMinutes(_start, _end);
     if (_nameCtrl.text.trim().isEmpty) {
       showToast(context, '课程名称不能为空');
@@ -115,33 +116,29 @@ class _LessonDetailFormState extends ConsumerState<LessonDetailForm> {
       studentIds: _studentIds,
       status: _status,
     );
-    await ref.read(repositoryProvider).saveLesson(updated);
+    try {
+      await ref.read(repositoryProvider).saveLesson(updated);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '修改保存失败，请重试');
+      return;
+    }
     if (!mounted) return;
     ref.read(selectedMonthProvider.notifier).state =
         DateUtilsX.monthOf(DateUtilsX.parseDate(updated.date));
-    refreshLesson(ref, updated.id);
+    refreshData(ref);
     showToast(context, '已保存课程修改');
     popOrGo(context, '/calendar/day?date=${updated.date}');
   }
 
   void _openStudentPicker(List<Student> students) {
-    showAppBottomSheet(
+    showLessonStudentPicker(
       context,
       title: '本节课学生',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: students.map((s) {
-          final on = _studentIds.contains(s.id);
-          return ChipToggle(
-            label: s.isDeleted ? '${s.name}(已移除)' : s.name,
-            selected: on,
-            onTap: () => setState(
-              () => on ? _studentIds.remove(s.id) : _studentIds.add(s.id),
-            ),
-          );
-        }).toList(),
-      ),
+      students: students,
+      selectedIds: _studentIds,
+      onChanged: (ids) => setState(() => _studentIds = ids),
     );
   }
 

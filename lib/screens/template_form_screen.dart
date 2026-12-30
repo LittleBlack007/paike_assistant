@@ -107,6 +107,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final name = _nameCtrl.text.trim();
     final duration = DateUtilsX.durationMinutes(_start, _end);
     if (name.isEmpty) {
@@ -156,21 +157,31 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
             color: _color,
             defaultStudentIds: _studentIds.toList(),
           );
-    await repo.saveTemplate(saved);
-    if (_syncThisMonth && widget.template != null) {
-      await repo.syncTemplateToMonth(
-        template: saved,
-        month: DateUtilsX.monthKey(ref.read(selectedMonthProvider)),
-      );
+    final sync = _syncThisMonth && widget.template != null;
+    try {
+      if (sync) {
+        await repo.syncTemplateToMonth(
+          template: saved,
+          month: DateUtilsX.monthKey(ref.read(selectedMonthProvider)),
+        );
+      } else {
+        await repo.saveTemplate(saved);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '模板保存失败，原数据已保留，请重试');
+      return;
     }
     if (!mounted) return;
     refreshData(ref);
-    showToast(context, _syncThisMonth ? '模板已保存并同步本月排课' : '模板已保存');
+    showToast(context, sync ? '模板已保存并同步本月排课' : '模板已保存');
     popOrGo(context, '/templates');
   }
 
   Future<void> _delete() async {
     var alsoDeleteMonth = false;
+    final month = ref.read(selectedMonthProvider);
     final ok = await showCupertinoDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -183,10 +194,11 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  '删除模板后，后续批量排课与快捷录入将不再包含该模板，历史排课记录默认保留。',
+                Text(
+                  '删除模板后，历史排课记录默认保留。勾选下方选项也会删除${DateUtilsX.monthLabel(month)}关联的全部课程。',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: AppColors.sub, height: 1.4),
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.sub, height: 1.4),
                 ),
                 const SizedBox(height: 12),
                 CupertinoButton(
@@ -245,7 +257,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     if (alsoDeleteMonth) {
       await repo.deleteTemplateAndMonthLessons(
         templateId: widget.template!.id,
-        month: DateUtilsX.monthKey(ref.read(selectedMonthProvider)),
+        month: DateUtilsX.monthKey(month),
       );
     } else {
       await repo.softDeleteTemplate(widget.template!.id);
@@ -286,6 +298,7 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
     final groups = ref.watch(groupsProvider).value ?? const <AppGroup>[];
     final duration = DateUtilsX.durationMinutes(_start, _end);
     final editing = widget.template != null;
+    final month = ref.watch(selectedMonthProvider);
 
     return SafeArea(
       child: Column(
@@ -355,12 +368,10 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                         const FieldLabel('上课日期（可多选）', required: true),
                         InkWell(
                           onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
+                            final picked = await showAppDatePicker(
+                              context,
                               initialDate: _datePickerAnchor,
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2100),
-                              helpText: '选择上课日期',
+                              title: '选择上课日期',
                             );
                             if (picked != null && mounted) {
                               setState(() {
@@ -491,8 +502,9 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
                             title: const Text('同步更新本月排课',
                                 style: TextStyle(
                                     fontSize: 13, fontWeight: FontWeight.w600)),
-                            subtitle: const Text('按新模板日期、时间等信息更新本月已生成的课程实例',
-                                style: TextStyle(
+                            subtitle: Text(
+                                '更新${DateUtilsX.monthLabel(month)}已生成的排课，移除不再匹配的日期，保留手动录入和已取消的课程。',
+                                style: const TextStyle(
                                     fontSize: 11.5, color: AppColors.sub)),
                             controlAffinity: ListTileControlAffinity.leading,
                           ),

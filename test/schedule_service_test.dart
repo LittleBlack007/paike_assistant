@@ -69,6 +69,7 @@ void main() {
       expect(DateUtilsX.durationMinutes('09:30', '10:30'), 60);
       expect(DateUtilsX.isValidTime('24:00'), false);
       expect(DateUtilsX.isValidTime('14:05'), true);
+      expect(DateUtilsX.durationMinutes('bad', '12:00'), 0);
       expect(DateUtilsX.parseTimeOfDay('bad'),
           const TimeOfDay(hour: 0, minute: 0));
       expect(DateUtilsX.parseTimeOfDay('25:00'),
@@ -85,6 +86,31 @@ void main() {
   });
 
   group('ScheduleService.generateBatchLessons', () {
+    test('预览先应用调时与删除，再判断已有课程和模板冲突', () {
+      final month = DateTime(2026, 1);
+      final a = makeTemplate(id: 'a', name: '美术', weekdays: [1]);
+      final b = makeTemplate(id: 'b', name: '钢琴', weekdays: [1]);
+      final lessons = ScheduleService.lessonsForTemplateInMonth(a, month);
+      final preview = ScheduleService.generateBatchLessons(
+        month: month,
+        templates: [a, b],
+        existing: [
+          makeLesson(
+              id: 'original',
+              date: lessons.first.date,
+              start: '16:00',
+              end: '17:00')
+        ],
+        overrides: {
+          lessons.first.id:
+              lessons.first.copyWith(startTime: '16:30', endTime: '17:30')
+        },
+        removedIds: {lessons[1].id},
+      );
+      expect(preview.lessons.map((l) => l.templateId), ['b', 'b', 'a', 'a']);
+      expect(preview.conflictCount, 3);
+    });
+
     test('按模板星期铺满整月并跳过已删除模板', () {
       // 2026-01-01 是周四，周一=5/12/19/26 共4个
       final templates = [
@@ -259,6 +285,15 @@ void main() {
   });
 
   group('ScheduleService.computeStats', () {
+    test('旧记录中同一学生重复出现时每节课只统计一次', () {
+      final lesson =
+          makeLesson(id: 'a', date: '2026-01-05', studentIds: ['s1', 's1']);
+      final restored = Lesson.fromMap(lesson.toMap());
+      expect(restored.studentIds, ['s1']);
+      expect(ScheduleService.computeStats('2026-01', [lesson], []).byStudent,
+          {'s1': 1});
+    });
+
     test('取消课程保留记录但不计入上课课次', () {
       final students = [
         const Student(id: 's1', name: '林小雨', createdAt: 0, updatedAt: 0),

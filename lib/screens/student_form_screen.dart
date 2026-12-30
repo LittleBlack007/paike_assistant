@@ -70,6 +70,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       showToast(context, '请填写学生姓名');
@@ -77,21 +78,27 @@ class _StudentFormState extends ConsumerState<StudentForm> {
     }
     setState(() => _saving = true);
     final repo = ref.read(repositoryProvider);
-    if (widget.student == null) {
-      await repo.saveStudent(Student.create(
-        name: name,
-        groupId: _groupId,
-        phone: _phoneCtrl.text.trim(),
-        note: _noteCtrl.text.trim(),
-      ));
-    } else {
-      await repo.saveStudent(widget.student!.copyWith(
-        name: name,
-        groupId: _groupId,
-        clearGroupId: _groupId == null || _groupId!.isEmpty,
-        phone: _phoneCtrl.text.trim(),
-        note: _noteCtrl.text.trim(),
-      ));
+    final student = widget.student == null
+        ? Student.create(
+            name: name,
+            groupId: _groupId,
+            phone: _phoneCtrl.text.trim(),
+            note: _noteCtrl.text.trim(),
+          )
+        : widget.student!.copyWith(
+            name: name,
+            groupId: _groupId,
+            clearGroupId: _groupId == null || _groupId!.isEmpty,
+            phone: _phoneCtrl.text.trim(),
+            note: _noteCtrl.text.trim(),
+          );
+    try {
+      await repo.saveStudent(student);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '学生信息保存失败，请重试');
+      return;
     }
     if (!mounted) return;
     refreshData(ref);
@@ -173,8 +180,7 @@ class _StudentFormState extends ConsumerState<StudentForm> {
                     ],
                   ),
                 ),
-                const NoteCard(
-                    '学生信息仅在本机保存；删除为软删除，历史统计不受影响。'),
+                const NoteCard('学生信息仅在本机保存；删除为软删除，历史统计不受影响。'),
               ],
             ),
           ),

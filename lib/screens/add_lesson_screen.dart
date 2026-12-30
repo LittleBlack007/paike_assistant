@@ -60,6 +60,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final name = _nameCtrl.text.trim();
     final duration = DateUtilsX.durationMinutes(_start, _end);
     if (name.isEmpty) {
@@ -83,7 +84,14 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
       studentIds: _studentIds,
       source: LessonSource.manual,
     );
-    await ref.read(repositoryProvider).saveLesson(lesson);
+    try {
+      await ref.read(repositoryProvider).saveLesson(lesson);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '排课保存失败，请重试');
+      return;
+    }
     if (!mounted) return;
     refreshData(ref);
     ref.read(selectedMonthProvider.notifier).state =
@@ -93,23 +101,12 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
   }
 
   void _openStudentPicker(List<Student> students) {
-    showAppBottomSheet(
+    showLessonStudentPicker(
       context,
       title: '选择本节课学生',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: students.where((s) => !s.isDeleted).map((s) {
-          final on = _studentIds.contains(s.id);
-          return ChipToggle(
-            label: s.name,
-            selected: on,
-            onTap: () => setState(
-              () => on ? _studentIds.remove(s.id) : _studentIds.add(s.id),
-            ),
-          );
-        }).toList(),
-      ),
+      students: students,
+      selectedIds: _studentIds,
+      onChanged: (ids) => setState(() => _studentIds = ids),
     );
   }
 
@@ -194,7 +191,7 @@ class _AddLessonScreenState extends ConsumerState<AddLessonScreen> {
                                         const SizedBox(height: 2),
                                         Text(
                                           '${t.groupId == null || groupMap[t.groupId] == null ? '' : '${groupMap[t.groupId]} · '}'
-                                          '${t.repeatModeLabel}：${t.scheduleText} · ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
+                                          '${t.repeatModeLabel}：${t.scheduleText} · ${t.startTime}–${t.endTime} · ${t.durationMinutes} 分钟',
                                           style: const TextStyle(
                                               fontSize: 12,
                                               color: AppColors.sub),

@@ -20,6 +20,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
   late DateTime _month;
   int _step = 1;
   bool _initialized = false;
+  bool _saving = false;
   final Set<String> _selectedIds = <String>{};
   ConflictPolicy _policy = ConflictPolicy.skip;
   final Map<String, Lesson> _overrides = {};
@@ -90,6 +91,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
   }
 
   Future<void> _confirmGenerate(List<Lesson> preview) async {
+    if (_saving) return;
     if (preview.isEmpty) {
       showToast(context, '没有可生成的课程');
       return;
@@ -102,26 +104,39 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
         }
       }
     }
-    final repo = ref.read(repositoryProvider);
-    await repo.commitBatch(
-      month: DateUtilsX.monthKey(_month),
-      generated: preview,
-      policy: _policy,
-    );
+    setState(() => _saving = true);
+    final int inserted;
+    try {
+      inserted = await ref.read(repositoryProvider).commitBatch(
+            month: DateUtilsX.monthKey(_month),
+            generated: preview,
+            policy: _policy,
+          );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, '生成失败，原课表已保留，请重试');
+      return;
+    }
     if (!mounted) return;
     ref.read(selectedMonthProvider.notifier).state = _month;
     refreshData(ref);
-    showToast(context, '已生成 ${preview.length} 节排课');
+    final skipped = preview.length - inserted;
+    showToast(
+        context, '已生成 $inserted 节排课${skipped > 0 ? '，跳过 $skipped 节冲突课程' : ''}');
     popOrGo(context, '/calendar');
   }
 
   @override
   Widget build(BuildContext context) {
-    final templates =
-        ref.watch(templatesProvider).value ?? const <CourseTemplate>[];
-    final lessons =
-        ref.watch(lessonsProvider(DateUtilsX.monthKey(_month))).value ??
-            const <Lesson>[];
+    final templatesAsync = ref.watch(templatesProvider);
+    final lessonsAsync =
+        ref.watch(lessonsProvider(DateUtilsX.monthKey(_month)));
+    final templates = templatesAsync.valueOrNull ?? const <CourseTemplate>[];
+    final lessons = lessonsAsync.valueOrNull ?? const <Lesson>[];
+    final failed = templatesAsync.hasError || lessonsAsync.hasError;
+    final ready =
+        !failed && !templatesAsync.isLoading && !lessonsAsync.isLoading;
 
     if (!_initialized && templates.isNotEmpty) {
       _selectedIds.addAll(templates.map((t) => t.id));
@@ -129,18 +144,17 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
     }
     final selectedTemplates =
         templates.where((t) => _selectedIds.contains(t.id)).toList();
-    final base = _step == 2
+    final base = _step == 2 && ready
         ? ScheduleService.generateBatchLessons(
             month: _month,
             templates: selectedTemplates,
             existing: lessons,
             conflictPolicy: _policy,
+            overrides: _overrides,
+            removedIds: _removedIds,
           )
         : const BatchPreview(lessons: [], conflictCount: 0);
-    final preview = base.lessons
-        .where((l) => !_removedIds.contains(l.id))
-        .map((l) => _overrides[l.id] ?? l)
-        .toList();
+    final preview = base.lessons;
 
     return Scaffold(
       appBar: AppNavBar(
@@ -245,7 +259,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                                         FontWeight.w600)),
                                             const SizedBox(height: 2),
                                             Text(
-                                                '${t.repeatModeLabel}：${t.scheduleText} ${t.startTime}–${t.endTime} · ${t.durationMinutes}min',
+                                                '${t.repeatModeLabel}：${t.scheduleText} ${t.startTime}–${t.endTime} · ${t.durationMinutes} 分钟',
                                                 style: const TextStyle(
                                                     fontSize: 12,
                                                     color: AppColors.sub)),
@@ -330,7 +344,11 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: preview.isEmpty
-                        ? const EmptyHint('没有符合模板排课日期的课程')
+                        ? EmptyHint(failed
+                            ? '无法读取课表，请返回重试'
+                            : !ready
+                                ? '正在加载课表…'
+                                : '没有可生成的课程')
                         : Column(
                             children: preview.map((l) {
                               final d = DateUtilsX.parseDate(l.date);
@@ -369,7 +387,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                                         FontWeight.w600)),
                                             const SizedBox(height: 2),
                                             Text(
-                                                '${l.startTime}–${l.endTime} · ${l.durationMinutes}min'
+                                                '${l.startTime}–${l.endTime} · ${l.durationMinutes} 分钟'
                                                 '${l.location.isEmpty ? '' : ' · ${l.location}'}',
                                                 style: const TextStyle(
                                                     fontSize: 12,
@@ -390,8 +408,8 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                             size: 14, color: AppColors.sub),
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,
-                                        onPressed: () =>
-                                            setState(() => _removedIds.add(l.id)),
+                                        onPressed: () => setState(
+                                            () => _removedIds.add(l.id)),
                                       ),
                                     ),
                                   ],
@@ -404,7 +422,7 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                   AppButton(
                     text: '确认生成（${preview.length} 节）',
                     block: true,
-                    onPressed: preview.isEmpty
+                    onPressed: preview.isEmpty || _saving
                         ? null
                         : () => _confirmGenerate(preview),
                   ),

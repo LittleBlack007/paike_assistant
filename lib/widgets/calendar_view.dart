@@ -70,127 +70,112 @@ class CalendarView extends StatelessWidget {
                     )),
           ),
           const SizedBox(height: 4),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: days.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
-              childAspectRatio: 0.36,
-            ),
-            itemBuilder: (context, index) {
-              final day = days[index];
-              final inMonth = DateUtilsX.monthKey(day) == monthKey;
-              final isToday = DateUtilsX.sameDay(day, today);
-              final holiday = HolidayService.holidayOn(day);
-              final shortLabel =
-                  holiday?.shortName ?? HolidayService.lunarLabel(day);
-              final dayLessons =
-                  byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
-              final dayCountdowns =
-                  countdownMarks[DateUtilsX.dateKey(day)] ?? const <CountdownMark>[];
-              final hasCountdown = dayCountdowns.isNotEmpty;
-              // 有倒计时标记时最多展示 1 条课程，避免格子内容溢出。
-              final lessonLimit = hasCountdown ? 1 : 2;
-              final maxShow =
-                  dayLessons.length > lessonLimit ? lessonLimit : dayLessons.length;
-
-              return Opacity(
-                opacity: inMonth ? 1 : 0.38,
-                child: GestureDetector(
-                  onTap: () => onDayTap(day),
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              alignment: Alignment.center,
-                              decoration: isToday
-                                  ? BoxDecoration(
-                                      color: AppColors.primary,
-                                      borderRadius: BorderRadius.circular(9),
-                                    )
-                                  : null,
-                              child: Text(
-                                '${day.day}',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: isToday
-                                      ? Colors.white
-                                      : (holiday != null
-                                          ? AppColors.red
-                                          : AppColors.ink),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(
-                              left: 1, top: 2, bottom: 3),
-                          child: Text(
-                            shortLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: holiday != null
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: holiday != null
-                                  ? AppColors.red
-                                  : AppColors.sub,
-                            ),
-                          ),
-                        ),
-                        if (hasCountdown)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: _buildCountdownChip(day, dayCountdowns),
-                          ),
-                        for (var i = 0; i < maxShow; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: _buildLessonChip(day, dayLessons[i]),
-                          ),
-                        if (dayLessons.length > maxShow)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 2, top: 1),
-                            child: Text(
-                              '+${dayLessons.length - maxShow}',
-                              style: const TextStyle(
-                                  fontSize: 9, color: AppColors.sub),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+          // 每周以内容最高的格子为准，窄屏或放大字体时仍可看到课程和剩余数量。
+          Table(
+            defaultVerticalAlignment:
+                TableCellVerticalAlignment.intrinsicHeight,
+            children: [
+              for (var i = 0; i < days.length; i += 7)
+                TableRow(children: [
+                  for (final day in days.getRange(i, i + 7))
+                    _buildDay(day, today, monthKey, byDate),
+                ]),
+            ],
           ),
         ],
       ),
     );
   }
 
+  Widget _buildDay(DateTime day, DateTime today, String monthKey,
+      Map<String, List<Lesson>> byDate) {
+    final inMonth = DateUtilsX.monthKey(day) == monthKey;
+    final isToday = DateUtilsX.sameDay(day, today);
+    final holiday = HolidayService.holidayOn(day);
+    final shortLabel = holiday?.shortName ?? HolidayService.lunarLabel(day);
+    final dayLessons = byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
+    final dayCountdowns =
+        countdownMarks[DateUtilsX.dateKey(day)] ?? const <CountdownMark>[];
+    final hasCountdown = dayCountdowns.isNotEmpty;
+    // 有倒计时标记时最多展示 1 条课程，避免格子内容溢出。
+    final lessonLimit = hasCountdown ? 1 : 2;
+    final maxShow =
+        dayLessons.length > lessonLimit ? lessonLimit : dayLessons.length;
+
+    return Opacity(
+      opacity: inMonth ? 1 : 0.38,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onDayTap(day),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 112),
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                decoration: isToday
+                    ? BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(9),
+                      )
+                    : null,
+                child: Text(
+                  '${day.day}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isToday
+                        ? Colors.white
+                        : (holiday != null ? AppColors.red : AppColors.ink),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 1, top: 2, bottom: 3),
+                child: Text(
+                  shortLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight:
+                        holiday != null ? FontWeight.w600 : FontWeight.w400,
+                    color: holiday != null ? AppColors.red : AppColors.sub,
+                  ),
+                ),
+              ),
+              if (hasCountdown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: _buildCountdownChip(day, dayCountdowns),
+                ),
+              for (var i = 0; i < maxShow; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: _buildLessonChip(day, dayLessons[i]),
+                ),
+              if (dayLessons.length > maxShow)
+                Padding(
+                  padding: const EdgeInsets.only(left: 2, top: 1),
+                  child: Text(
+                    '+${dayLessons.length - maxShow}',
+                    style: const TextStyle(fontSize: 9, color: AppColors.sub),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCountdownChip(DateTime day, List<CountdownMark> marks) {
     final first = marks.first;
-    final label = marks.length > 1
-        ? '${first.title} +${marks.length - 1}'
-        : first.title;
+    final label =
+        marks.length > 1 ? '${first.title} +${marks.length - 1}' : first.title;
     return InkWell(
       onTap: () => onDayTap(day),
       child: Container(
@@ -226,7 +211,7 @@ class CalendarView extends StatelessWidget {
       onTap: () => onDayTap(day),
       onLongPress: () => onLessonLongPress(lesson),
       child: Container(
-        height: cancelled ? 42 : 36,
+        constraints: BoxConstraints(minHeight: cancelled ? 42 : 36),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(3, 2, 2, 2),
         decoration: BoxDecoration(
@@ -327,8 +312,8 @@ class CalendarColorLegend extends StatelessWidget {
                     item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11.5, color: AppColors.sub),
+                    style:
+                        const TextStyle(fontSize: 11.5, color: AppColors.sub),
                   ),
                 ),
               ],

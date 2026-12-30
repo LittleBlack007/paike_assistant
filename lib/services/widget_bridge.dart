@@ -19,8 +19,7 @@ class _WidgetItem {
 }
 
 /// 与原生桌面小组件之间的数据桥。
-/// 小组件运行在独立进程中，无法直接访问 App 的数据库，因此由 App 在启动和
-/// 回到前台时把展示数据写入共享存储，原生侧再按当天日期计算倒计时。
+/// 由 App 在数据变化或跨天时把展示数据写入共享存储，原生侧按当天日期计算倒计时。
 /// 展示规则：全部未结束的倒计时与未来节假日放在一起按日期就近展示；
 /// 开启「置顶到小组件」的倒计时优先展示，时间过后或取消置顶即退出小组件。
 class WidgetBridge {
@@ -39,7 +38,7 @@ class WidgetBridge {
 
   /// 小组件同步是“尽力而为”的旁路任务：任何异常都不允许外抛，
   /// 否则调用方（启动流程、生命周期回调）会被打断甚至白屏。
-  static Future<void> syncHolidayCountdown({
+  static Future<bool> syncHolidayCountdown({
     DateTime? now,
     List<CountdownEvent>? countdowns,
   }) async {
@@ -48,18 +47,17 @@ class WidgetBridge {
       final today = DateTime(current.year, current.month, current.day);
       // 未显式传入时从数据库读取，避免启动/回到前台时误覆盖小组件数据。
       final events = countdowns ?? await _loadCountdowns();
-      if (events == null) return;
+      if (events == null) return false;
 
       // 全部未结束的倒计时（无论是否置顶）都参与小组件展示。
-      final countdownItems = <_WidgetItem>[
-        for (final event in events)
-          if (!event.nextDate(current).isBefore(today))
-            _WidgetItem(
-              name: event.title,
-              date: event.nextDate(current),
-              event: event,
-            ),
-      ];
+      final countdownItems = <_WidgetItem>[];
+      for (final event in events) {
+        final date = event.nextDate(current);
+        if (!date.isBefore(today)) {
+          countdownItems
+              .add(_WidgetItem(name: event.title, date: date, event: event));
+        }
+      }
       // 未来的节假日同样参与就近展示。
       final holidayItems = <_WidgetItem>[
         for (final holiday in HolidayService.holidaysAround(current))
@@ -77,8 +75,10 @@ class WidgetBridge {
       // 置顶的倒计时优先展示；否则就近展示（倒计时与节假日一起比较）。
       final pinned = countdownItems.where((i) => i.event!.pinToWidget).toList()
         ..sort((a, b) => a.date.compareTo(b.date));
-      final main = pinned.isNotEmpty ? pinned.first : (all.isNotEmpty ? all.first : null);
-      if (main == null) return;
+      final main = pinned.isNotEmpty
+          ? pinned.first
+          : (all.isNotEmpty ? all.first : null);
+      if (main == null) return false;
 
       // “下一个”取主展示项之后最近的一条（倒计时与节假日都算）。
       _WidgetItem? next;
@@ -98,7 +98,8 @@ class WidgetBridge {
             category: '倒计时日程',
           ).dateLabel;
 
-      await _channel.invokeMethod('updateHolidayWidget', <String, Object?>{
+      await _channel
+          .invokeMethod<void>('updateHolidayWidget', <String, Object?>{
         'name': main.name,
         'date_label': dateLabel,
         'lunar_label': HolidayService.lunarFullLabel(targetDate),
@@ -110,11 +111,14 @@ class WidgetBridge {
         'next_month': next?.date.month ?? 1,
         'next_day': next?.date.day ?? 1,
         'updated_at': current.millisecondsSinceEpoch,
-      });
+      }).timeout(const Duration(seconds: 5));
+      return true;
     } on MissingPluginException {
       // 当前平台没有原生实现时静默跳过。
+      return false;
     } catch (_) {
       // 同步失败不影响主 App 使用，小组件保留上一次的数据。
+      return false;
     }
   }
 }

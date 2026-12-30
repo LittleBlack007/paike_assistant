@@ -38,9 +38,9 @@ class CalendarScreen extends ConsumerWidget {
     showAppBottomSheet(
       context,
       title: '筛选课程',
-      child: StatefulBuilder(
-        builder: (ctx, setState) {
-          final selected = ref.watch(courseFilterProvider);
+      child: Consumer(
+        builder: (ctx, sheetRef, _) {
+          final selected = sheetRef.watch(courseFilterProvider);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -53,14 +53,13 @@ class CalendarScreen extends ConsumerWidget {
                     label: t.name,
                     selected: active,
                     onTap: () {
-                      setState(() {});
                       final next = List<String>.from(selected);
                       if (active) {
                         next.remove(t.id);
                       } else {
                         next.add(t.id);
                       }
-                      ref.read(courseFilterProvider.notifier).state = next;
+                      sheetRef.read(courseFilterProvider.notifier).state = next;
                     },
                   );
                 }).toList(),
@@ -73,7 +72,7 @@ class CalendarScreen extends ConsumerWidget {
                       text: '清空筛选',
                       style: AppButtonStyle.ghost,
                       onPressed: () {
-                        ref.read(courseFilterProvider.notifier).state =
+                        sheetRef.read(courseFilterProvider.notifier).state =
                             <String>[];
                         Navigator.pop(ctx);
                       },
@@ -95,8 +94,7 @@ class CalendarScreen extends ConsumerWidget {
     );
   }
 
-  void _openMonthPicker(
-      BuildContext context, WidgetRef ref, DateTime month) {
+  void _openMonthPicker(BuildContext context, WidgetRef ref, DateTime month) {
     var year = month.year;
     final now = DateTime.now();
     showAppBottomSheet(
@@ -112,9 +110,8 @@ class CalendarScreen extends ConsumerWidget {
                   IconButton(
                     icon: const Icon(AppIcons.back, size: 20),
                     visualDensity: VisualDensity.compact,
-                    onPressed: year <= 2000
-                        ? null
-                        : () => setState(() => year--),
+                    onPressed:
+                        year <= 2000 ? null : () => setState(() => year--),
                   ),
                   Expanded(
                     child: Center(
@@ -128,9 +125,8 @@ class CalendarScreen extends ConsumerWidget {
                   IconButton(
                     icon: const Icon(AppIcons.forward, size: 20),
                     visualDensity: VisualDensity.compact,
-                    onPressed: year >= 2100
-                        ? null
-                        : () => setState(() => year++),
+                    onPressed:
+                        year >= 2100 ? null : () => setState(() => year++),
                   ),
                   TextButton(
                     onPressed: () {
@@ -140,8 +136,7 @@ class CalendarScreen extends ConsumerWidget {
                     },
                     child: const Text(
                       '本月',
-                      style:
-                          TextStyle(fontSize: 13, color: AppColors.primary),
+                      style: TextStyle(fontSize: 13, color: AppColors.primary),
                     ),
                   ),
                 ],
@@ -151,8 +146,7 @@ class CalendarScreen extends ConsumerWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: 12,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
@@ -181,9 +175,8 @@ class CalendarScreen extends ConsumerWidget {
                           '$m月',
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
                             color: selected ? Colors.white : AppColors.ink,
                           ),
                         ),
@@ -207,13 +200,15 @@ class CalendarScreen extends ConsumerWidget {
     final templatesAsync = ref.watch(templatesProvider);
     final studentsAsync = ref.watch(allStudentsProvider);
     final countdownsAsync = ref.watch(countdownsProvider);
-    final filterIds = ref.watch(courseFilterProvider);
+    final filters = ref.watch(courseFilterProvider);
     final nextHoliday = HolidayService.nextHoliday();
 
     final studentNames = <String, String>{
       for (final s in studentsAsync.value ?? const <Student>[]) s.id: s.name
     };
     final templates = templatesAsync.value ?? const [];
+    final filterIds =
+        filters.where((id) => templates.any((t) => t.id == id)).toList();
     final lessons = lessonsAsync.value ?? const <Lesson>[];
     final visibleLessons = filterIds.isEmpty
         ? lessons
@@ -222,9 +217,15 @@ class CalendarScreen extends ConsumerWidget {
                 (l) => l.templateId != null && filterIds.contains(l.templateId))
             .toList();
     final countdownMarks = <String, List<CountdownMark>>{};
+    final grid = DateUtilsX.gridDays(month);
     for (final c in countdownsAsync.value ?? <CountdownEvent>[]) {
+      // 年度日程在 42 天的月历范围内最多出现一次。
+      final occurrence = c.nextDate(grid.first);
+      if (occurrence.isBefore(grid.first) || occurrence.isAfter(grid.last)) {
+        continue;
+      }
       countdownMarks
-          .putIfAbsent(c.targetDate, () => [])
+          .putIfAbsent(DateUtilsX.dateKey(occurrence), () => [])
           .add(CountdownMark(title: c.title, color: c.colorValue));
     }
 
@@ -344,9 +345,7 @@ class CalendarScreen extends ConsumerWidget {
                 const SizedBox(width: 6),
                 const Spacer(),
                 _actionPill(
-                  text: filterIds.isEmpty
-                      ? '筛选'
-                      : '筛选(${filterIds.length})',
+                  text: filterIds.isEmpty ? '筛选' : '筛选(${filterIds.length})',
                   icon: AppIcons.filter,
                   ghost: true,
                   onTap: () => _openFilter(context, ref, templates),

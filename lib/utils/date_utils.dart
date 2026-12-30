@@ -18,14 +18,25 @@ class DateUtilsX {
     return DateTime(p[0], p[1], p[2]);
   }
 
+  static bool isValidDate(String key) {
+    final date = DateTime.tryParse(key);
+    return date != null && dateKey(date) == key;
+  }
+
   static bool sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+
+  // 按日历日期计数，避免夏令时切换导致一天只有 23 小时。
+  static int daysBetween(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day)
+          .difference(DateTime.utc(from.year, from.month, from.day))
+          .inDays;
 
   static String weekdayLabel(int weekday) => weekNames[weekday];
 
   static List<DateTime> gridDays(DateTime month) {
     final first = DateTime(month.year, month.month, 1);
-    final start = first.subtract(Duration(days: first.weekday - 1));
+    final start = DateTime(first.year, first.month, 2 - first.weekday);
     return List.generate(
         42, (i) => DateTime(start.year, start.month, start.day + i));
   }
@@ -40,8 +51,11 @@ class DateUtilsX {
     return int.parse(p[0]) * 60 + int.parse(p[1]);
   }
 
-  static int durationMinutes(String start, String end) =>
-      timeToMinutes(end) - timeToMinutes(start);
+  static int durationMinutes(String start, String end) {
+    final from = timeToMinutes(start);
+    final to = timeToMinutes(end);
+    return from < 0 || to < 0 ? 0 : to - from;
+  }
 
   static String minutesToHhmm(int minutes) {
     final h = minutes ~/ 60;

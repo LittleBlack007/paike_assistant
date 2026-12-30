@@ -18,7 +18,6 @@ class StudentsScreen extends ConsumerStatefulWidget {
 
 class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   final _searchCtrl = TextEditingController();
-  final Set<String> _removedIds = <String>{};
   String _selectedGroup = '';
 
   @override
@@ -36,7 +35,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       danger: true,
     );
     if (!ok || !mounted) return;
-    setState(() => _removedIds.add(s.id));
     await ref.read(repositoryProvider).softDeleteStudent(s.id);
     if (!mounted) return;
     refreshData(ref);
@@ -146,11 +144,14 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
       );
     }
 
-    final activeStudents =
-        students.where((s) => !_removedIds.contains(s.id)).toList();
     final hasUngrouped =
-        activeStudents.any((s) => s.groupId == null || s.groupId!.isEmpty);
-    final filtered = activeStudents
+        students.any((s) => s.groupId == null || s.groupId!.isEmpty);
+    if (_selectedGroup == kUngroupedGroup
+        ? !hasUngrouped
+        : !groupNames.containsKey(_selectedGroup)) {
+      _selectedGroup = '';
+    }
+    final filtered = students
         .where((s) =>
             matchesGroupFilter(s.groupId, _selectedGroup) &&
             (query.isEmpty || s.name.contains(query)))

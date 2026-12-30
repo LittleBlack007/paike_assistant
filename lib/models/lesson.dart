@@ -95,7 +95,7 @@ class Lesson {
       endTime: endTime,
       location: location.trim(),
       color: color,
-      studentIds: List<String>.from(studentIds),
+      studentIds: studentIds.toSet().toList(),
       status: status,
       source: source,
       createdAt: now,
@@ -124,7 +124,7 @@ class Lesson {
       endTime: endTime ?? this.endTime,
       location: location ?? this.location,
       color: color ?? this.color,
-      studentIds: studentIds ?? this.studentIds,
+      studentIds: studentIds?.toSet().toList() ?? this.studentIds,
       status: status ?? this.status,
       source: source,
       createdAt: createdAt,
@@ -159,6 +159,7 @@ class Lesson {
         color: m['color'] as String,
         studentIds: (jsonDecode(m['student_ids'] as String) as List<dynamic>)
             .map((e) => e as String)
+            .toSet()
             .toList(),
         status: lessonStatusFrom(m['status'] as String? ?? 'normal'),
         source: lessonSourceFrom(m['source'] as String? ?? 'manual'),
