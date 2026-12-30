@@ -139,6 +139,9 @@ class SettingsScreen extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
               child: Column(
                 children: [
+                  _cell(context, '倒计时日程',
+                      () => context.push('/calendar/countdowns'),
+                      leading: AppIcons.clock),
                   _cell(context, '月度统计', () => context.push('/stats'),
                       leading: AppIcons.chart),
                   _cell(context, '导出数据（Excel / CSV）', () {

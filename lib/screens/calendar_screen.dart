@@ -221,6 +221,12 @@ class CalendarScreen extends ConsumerWidget {
             .where(
                 (l) => l.templateId != null && filterIds.contains(l.templateId))
             .toList();
+    final countdownMarks = <String, List<CountdownMark>>{};
+    for (final c in countdownsAsync.value ?? <CountdownEvent>[]) {
+      countdownMarks
+          .putIfAbsent(c.targetDate, () => [])
+          .add(CountdownMark(title: c.title, color: c.colorValue));
+    }
 
     return Scaffold(
       appBar: AppNavBar(
@@ -358,10 +364,7 @@ class CalendarScreen extends ConsumerWidget {
                 month: month,
                 lessons: lessons,
                 studentNames: studentNames,
-                countdownMarks: {
-                  for (final c in countdownsAsync.value ?? <CountdownEvent>[])
-                    c.targetDate: c.colorValue,
-                },
+                countdownMarks: countdownMarks,
                 filterTemplateIds: filterIds,
                 onDayTap: (day) => context
                     .push('/calendar/day?date=${DateUtilsX.dateKey(day)}'),

@@ -4,11 +4,19 @@ import 'package:paike_assistant/services/holiday_service.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
 import 'package:paike_assistant/utils/date_utils.dart';
 
+/// 日历格子上的倒计时标记（标题 + 日程颜色）。
+class CountdownMark {
+  final String title;
+  final Color color;
+
+  const CountdownMark({required this.title, required this.color});
+}
+
 class CalendarView extends StatelessWidget {
   final DateTime month;
   final List<Lesson> lessons;
   final Map<String, String> studentNames;
-  final Map<String, Color> countdownMarks;
+  final Map<String, List<CountdownMark>> countdownMarks;
   final List<String> filterTemplateIds;
   final ValueChanged<DateTime> onDayTap;
   final ValueChanged<Lesson> onLessonLongPress;
@@ -81,7 +89,13 @@ class CalendarView extends StatelessWidget {
                   holiday?.shortName ?? HolidayService.lunarLabel(day);
               final dayLessons =
                   byDate[DateUtilsX.dateKey(day)] ?? const <Lesson>[];
-              final maxShow = dayLessons.length > 2 ? 2 : dayLessons.length;
+              final dayCountdowns =
+                  countdownMarks[DateUtilsX.dateKey(day)] ?? const <CountdownMark>[];
+              final hasCountdown = dayCountdowns.isNotEmpty;
+              // 有倒计时标记时最多展示 1 条课程，避免格子内容溢出。
+              final lessonLimit = hasCountdown ? 1 : 2;
+              final maxShow =
+                  dayLessons.length > lessonLimit ? lessonLimit : dayLessons.length;
 
               return Opacity(
                 opacity: inMonth ? 1 : 0.38,
@@ -121,23 +135,6 @@ class CalendarView extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (countdownMarks.containsKey(
-                                DateUtilsX.dateKey(day)))
-                              Positioned(
-                                right: -2,
-                                top: -2,
-                                child: Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: countdownMarks[
-                                        DateUtilsX.dateKey(day)],
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: Colors.white, width: 1),
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
                         Padding(
@@ -158,16 +155,21 @@ class CalendarView extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (hasCountdown)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: _buildCountdownChip(day, dayCountdowns),
+                          ),
                         for (var i = 0; i < maxShow; i++)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 2),
                             child: _buildLessonChip(day, dayLessons[i]),
                           ),
-                        if (dayLessons.length > 2)
+                        if (dayLessons.length > maxShow)
                           Padding(
                             padding: const EdgeInsets.only(left: 2, top: 1),
                             child: Text(
-                              '+${dayLessons.length - 2}',
+                              '+${dayLessons.length - maxShow}',
                               style: const TextStyle(
                                   fontSize: 9, color: AppColors.sub),
                             ),
@@ -180,6 +182,36 @@ class CalendarView extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCountdownChip(DateTime day, List<CountdownMark> marks) {
+    final first = marks.first;
+    final label = marks.length > 1
+        ? '${first.title} +${marks.length - 1}'
+        : first.title;
+    return InkWell(
+      onTap: () => onDayTap(day),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(3, 1.5, 2, 1.5),
+        decoration: BoxDecoration(
+          color: first.color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(4),
+          border: Border(left: BorderSide(color: first.color, width: 2)),
+        ),
+        child: Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 8,
+            height: 1.05,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+        ),
       ),
     );
   }
