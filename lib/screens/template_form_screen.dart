@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paike_assistant/models/app_group.dart';
@@ -169,37 +170,79 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
   }
 
   Future<void> _delete() async {
-    final mode = await showDialog<String>(
+    var alsoDeleteMonth = false;
+    final ok = await showCupertinoDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('删除课程模板',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: const Text(
-          '删除模板后，后续批量排课与快捷录入将不再包含该模板。\n'
-          '历史排课记录默认保留，可选择同时移除本月由该模板生成的课程。',
-          style: TextStyle(fontSize: 13, color: AppColors.sub, height: 1.5),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => CupertinoAlertDialog(
+          title: const Text('删除课程模板',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  '删除模板后，后续批量排课与快捷录入将不再包含该模板，历史排课记录默认保留。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: AppColors.sub, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(44, 44),
+                  onPressed: () =>
+                      setDialogState(() => alsoDeleteMonth = !alsoDeleteMonth),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: alsoDeleteMonth
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                          border: alsoDeleteMonth
+                              ? null
+                              : Border.all(color: AppColors.grey, width: 1.5),
+                        ),
+                        child: alsoDeleteMonth
+                            ? const Icon(AppIcons.checkMark,
+                                size: 14, color: Colors.white)
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text('同时删除本月课程',
+                            style: TextStyle(
+                                fontSize: 13.5, color: AppColors.ink)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消'),
+            ),
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('删除模板'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'only'),
-            child: const Text('仅删模板'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'with_month'),
-            child: const Text('并移除本月课程',
-                style: TextStyle(
-                    color: AppColors.red, fontWeight: FontWeight.w700)),
-          ),
-        ],
       ),
     );
-    if (mode == null || !mounted || widget.template == null) return;
+    if (ok != true || !mounted || widget.template == null) return;
     final repo = ref.read(repositoryProvider);
-    if (mode == 'with_month') {
+    if (alsoDeleteMonth) {
       await repo.deleteTemplateAndMonthLessons(
         templateId: widget.template!.id,
         month: DateUtilsX.monthKey(ref.read(selectedMonthProvider)),
@@ -461,34 +504,12 @@ class _TemplateFormState extends ConsumerState<TemplateForm> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-            decoration: const BoxDecoration(
-              color: AppColors.glassSurface,
-              border: Border(top: BorderSide(color: AppColors.line)),
-            ),
-            child: Row(
-              children: [
-                if (editing) ...[
-                  Expanded(
-                    child: AppButton(
-                      text: '删除模板',
-                      style: AppButtonStyle.danger,
-                      block: true,
-                      onPressed: _saving ? null : _delete,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: AppButton(
-                    text: _saving ? '保存中…' : '保存',
-                    block: true,
-                    onPressed: _saving ? null : _save,
-                  ),
-                ),
-              ],
-            ),
+          FormActionBar(
+            deleteLabel: editing ? '删除' : null,
+            onDelete: _delete,
+            saveLabel: _saving ? '保存中…' : '保存',
+            onSave: _save,
+            enabled: !_saving,
           ),
         ],
       ),

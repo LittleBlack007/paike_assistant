@@ -407,21 +407,12 @@ class _CountdownFormState extends ConsumerState<_CountdownForm> {
           maxLines: 2,
           decoration: const InputDecoration(hintText: '可选，补充地点或说明'),
         ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            if (widget.event != null)
-              TextButton(
-                onPressed: _delete,
-                child: const Text('删除',
-                    style: TextStyle(fontSize: 13.5, color: AppColors.red)),
-              ),
-            const Spacer(),
-            SizedBox(
-              width: 130,
-              child: AppButton(text: '保存', onPressed: _save),
-            ),
-          ],
+        const SizedBox(height: 16),
+        FormActionBar(
+          deleteLabel: widget.event != null ? '删除' : null,
+          onDelete: _delete,
+          saveLabel: '保存',
+          onSave: _save,
         ),
       ],
     );

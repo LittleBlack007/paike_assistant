@@ -155,67 +155,62 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   ? const EmptyHint('暂无分组，可在上方新增', icon: AppIcons.folder)
                   : Column(
                       children: groups.map((g) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          decoration: const BoxDecoration(
-                            color: AppColors.glassSurface,
-                            border: Border(
-                                bottom: BorderSide(color: AppColors.line)),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                margin: const EdgeInsets.only(right: 10),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.primary,
-                                  shape: BoxShape.circle,
-                                ),
+                        return SwipeDeleteRow(
+                          key: ValueKey('group-${g.id}'),
+                          onDelete: () => _delete(g),
+                          child: InkWell(
+                            onTap: () => _rename(g, groups),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: const BoxDecoration(
+                                color: AppColors.glassSurface,
+                                border: Border(
+                                    bottom:
+                                        BorderSide(color: AppColors.line)),
                               ),
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () => _rename(g, groups),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(g.name,
-                                          style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600)),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                          '${studentCounts[g.id] ?? 0} 名学生 · '
-                                          '${templateCounts[g.id] ?? 0} 个模板',
-                                          style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.sub)),
-                                    ],
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    margin: const EdgeInsets.only(right: 10),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(g.name,
+                                            style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                            '${studentCounts[g.id] ?? 0} 名学生 · '
+                                            '${templateCounts[g.id] ?? 0} 个模板',
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.sub)),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(AppIcons.forward,
+                                      size: 18, color: Color(0xFFC2C7D4)),
+                                ],
                               ),
-                              IconButton(
-                                icon: const Icon(AppIcons.edit,
-                                    size: 18, color: AppColors.sub),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _rename(g, groups),
-                              ),
-                              IconButton(
-                                icon: const Icon(AppIcons.delete,
-                                    size: 18, color: AppColors.red),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _delete(g),
-                              ),
-                            ],
+                            ),
                           ),
                         );
                       }).toList(),
                     ),
             ),
             const NoteCard(
-                '点击分组可修改名称，改名会自动同步到关联的学生与课程模板；删除分组仅解除关联，原学生与课程会变为「未分组」。'),
+                '点击分组可修改名称，改名会自动同步到关联的学生与课程模板；左滑分组可删除，仅解除关联，原学生与课程会变为「未分组」。'),
           ],
         ),
       ),

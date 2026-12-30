@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:paike_assistant/models/countdown_event.dart';
+import 'package:paike_assistant/screens/countdown_form_sheet.dart';
 import 'package:paike_assistant/models/course_template.dart';
 import 'package:paike_assistant/models/lesson.dart';
 import 'package:paike_assistant/models/student.dart';
@@ -231,11 +232,6 @@ class CalendarScreen extends ConsumerWidget {
             icon: const Icon(AppIcons.addCircle),
           ),
           IconButton(
-            tooltip: '倒计时日程',
-            onPressed: () => context.push('/calendar/countdowns'),
-            icon: const Icon(AppIcons.clock),
-          ),
-          IconButton(
             tooltip: '月度统计',
             onPressed: () => context.push('/stats'),
             icon: const Icon(AppIcons.chart),
@@ -320,28 +316,34 @@ class CalendarScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                AppButton(
+                _actionPill(
                   text: '批量排课',
                   icon: AppIcons.addCircle,
-                  compact: true,
-                  onPressed: () => context.push('/calendar/batch'),
+                  onTap: () => context.push('/calendar/batch'),
                 ),
-                const SizedBox(width: 8),
-                AppButton(
+                const SizedBox(width: 6),
+                _actionPill(
                   text: '复制上月',
                   icon: AppIcons.copy,
-                  style: AppButtonStyle.outline,
-                  compact: true,
-                  onPressed: () => context.push('/calendar/copy'),
+                  outlined: true,
+                  onTap: () => context.push('/calendar/copy'),
                 ),
+                const SizedBox(width: 6),
+                _actionPill(
+                  text: '倒计时',
+                  icon: AppIcons.clock,
+                  outlined: true,
+                  onTap: () => showCountdownFormSheet(context),
+                ),
+                const SizedBox(width: 6),
                 const Spacer(),
-                AppButton(
-                  text:
-                      filterIds.isEmpty ? '筛选课程' : '筛选(${filterIds.length})',
+                _actionPill(
+                  text: filterIds.isEmpty
+                      ? '筛选'
+                      : '筛选(${filterIds.length})',
                   icon: AppIcons.filter,
-                  style: AppButtonStyle.ghost,
-                  compact: true,
-                  onPressed: () => _openFilter(context, ref, templates),
+                  ghost: true,
+                  onTap: () => _openFilter(context, ref, templates),
                 ),
               ],
             ),
@@ -367,32 +369,65 @@ class CalendarScreen extends ConsumerWidget {
                     _deleteLesson(context, ref, lesson),
               ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              children: templates.map((t) {
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.fromHex(t.color),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    Text(t.name,
-                        style: const TextStyle(
-                            fontSize: 11.5, color: AppColors.sub)),
-                  ],
-                );
-              }).toList(),
+            CalendarColorLegend(
+              items: [
+                for (final t in templates)
+                  (name: t.name, color: AppColors.fromHex(t.color)),
+              ],
             ),
             const SizedBox(height: 8),
             const NoteCard('日历中显示农历、节假日与课程名；点击日期查看当日完整课表并添加课程，长按课程块可快捷删除。'),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _actionPill({
+    required String text,
+    required IconData icon,
+    required VoidCallback onTap,
+    bool outlined = false,
+    bool ghost = false,
+  }) {
+    final foreground = ghost ? AppColors.sub : AppColors.primary;
+    final background = ghost
+        ? const Color(0x80FFFFFF)
+        : (outlined ? AppColors.glassSurface : AppColors.primaryLight);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(9),
+            border: outlined
+                ? Border.all(color: AppColors.primary.withValues(alpha: 0.35))
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: foreground),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

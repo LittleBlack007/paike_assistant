@@ -261,3 +261,48 @@ class CalendarView extends StatelessWidget {
     );
   }
 }
+
+/// 日历下方的课程配色图例。
+/// 每项限制最大宽度并让文字可省略，避免长名称把 Row 撑出 Wrap 造成右侧溢出。
+class CalendarColorLegend extends StatelessWidget {
+  final List<({String name, Color color})> items;
+
+  const CalendarColorLegend({super.key, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        for (final item in items)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: item.color,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11.5, color: AppColors.sub),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

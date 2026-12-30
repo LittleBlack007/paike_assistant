@@ -125,64 +125,66 @@ class _StudentFormState extends ConsumerState<StudentForm> {
             !s.isDeleted && s.name == name && s.id != widget.student?.id);
 
     return SafeArea(
-      child: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+      child: Column(
         children: [
-          SectionCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
               children: [
-                AppInput(
-                  label: '学生姓名',
-                  controller: _nameCtrl,
-                  required: true,
-                  hint: '支持中英文数字',
-                  onChanged: (_) => setState(() {}),
-                ),
-                if (duplicate)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      '提示：已存在同名学生「$name」，请确认是否为同一人',
-                      style:
-                          const TextStyle(fontSize: 12, color: AppColors.amber),
-                    ),
+                SectionCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppInput(
+                        label: '学生姓名',
+                        controller: _nameCtrl,
+                        required: true,
+                        hint: '支持中英文数字',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      if (duplicate)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            '提示：已存在同名学生「$name」，请确认是否为同一人',
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.amber),
+                          ),
+                        ),
+                      GroupPicker(
+                        groupId: _groupId,
+                        groups: groups,
+                        onChanged: (id) => setState(() => _groupId = id),
+                      ),
+                      AppInput(
+                        label: '联系电话',
+                        controller: _phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        hint: '预留，方便联系家长',
+                      ),
+                      AppInput(
+                        label: '备注',
+                        controller: _noteCtrl,
+                        maxLines: 3,
+                        hint: '如：周二/四班、重点跟进',
+                      ),
+                    ],
                   ),
-                GroupPicker(
-                  groupId: _groupId,
-                  groups: groups,
-                  onChanged: (id) => setState(() => _groupId = id),
                 ),
-                AppInput(
-                  label: '联系电话',
-                  controller: _phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  hint: '预留，方便联系家长',
-                ),
-                AppInput(
-                  label: '备注',
-                  controller: _noteCtrl,
-                  maxLines: 3,
-                  hint: '如：周二/四班、重点跟进',
-                ),
-                AppButton(
-                  text: _saving ? '保存中…' : '保存',
-                  block: true,
-                  onPressed: _saving ? null : _save,
-                ),
+                const NoteCard(
+                    '学生信息仅在本机保存；删除为软删除，历史统计不受影响。'),
               ],
             ),
           ),
-          if (widget.student != null)
-            AppButton(
-              text: '删除学生',
-              style: AppButtonStyle.danger,
-              block: true,
-              onPressed: _delete,
-            ),
-          const NoteCard('学生信息仅在本机保存；删除为软删除，历史统计不受影响。'),
+          FormActionBar(
+            deleteLabel: widget.student != null ? '删除' : null,
+            onDelete: _delete,
+            saveLabel: _saving ? '保存中…' : '保存',
+            onSave: _save,
+            enabled: !_saving,
+          ),
         ],
       ),
     );

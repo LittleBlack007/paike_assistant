@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:paike_assistant/screens/student_form_screen.dart';
 import 'package:paike_assistant/screens/template_form_screen.dart';
 import 'package:paike_assistant/state/app_providers.dart';
 import 'package:paike_assistant/theme/app_theme.dart';
+import 'package:paike_assistant/widgets/common.dart';
 
 class _FakeRepository extends AppRepository {
   final List<Student> students;
@@ -18,6 +20,8 @@ class _FakeRepository extends AppRepository {
   final List<AppGroup> groups;
   Student? lastSavedStudent;
   CourseTemplate? lastSavedTemplate;
+  String? deletedTemplateId;
+  bool deletedMonthLessons = false;
 
   _FakeRepository(this.students, this.templates, this.groups) : super();
 
@@ -57,6 +61,18 @@ class _FakeRepository extends AppRepository {
 
   @override
   Future<void> saveTemplate(CourseTemplate t) async => lastSavedTemplate = t;
+
+  @override
+  Future<void> softDeleteTemplate(String id) async => deletedTemplateId = id;
+
+  @override
+  Future<void> deleteTemplateAndMonthLessons({
+    required String templateId,
+    required String month,
+  }) async {
+    deletedTemplateId = templateId;
+    deletedMonthLessons = true;
+  }
 }
 
 Widget _wrap(Widget child, _FakeRepository repo) => ProviderScope(
@@ -65,7 +81,10 @@ Widget _wrap(Widget child, _FakeRepository repo) => ProviderScope(
         theme: AppTheme.light(),
         routerConfig: GoRouter(
           initialLocation: '/',
-          routes: [GoRoute(path: '/', builder: (_, __) => child)],
+          routes: [
+            GoRoute(path: '/', builder: (_, __) => child),
+            GoRoute(path: '/templates', builder: (_, __) => const SizedBox()),
+          ],
         ),
       ),
     );
@@ -80,6 +99,9 @@ void main() {
     expect(find.text('编辑学生'), findsOneWidget);
     expect(find.text('分组'), findsOneWidget);
     expect(find.text('钢琴班'), findsOneWidget);
+    expect(find.byType(FormActionBar), findsOneWidget);
+    expect(find.byType(DestructivePillButton), findsOneWidget);
+    expect(find.byIcon(AppIcons.delete), findsOneWidget);
 
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -112,6 +134,53 @@ void main() {
     expect(repo.lastSavedTemplate?.groupId, isNull);
   });
 
+  testWidgets('删除课程模板弹窗默认只删模板', (tester) async {
+    final template = CourseTemplate.create(
+      name: '素描班',
+      weekdays: const [1],
+      startTime: '14:00',
+      endTime: '15:00',
+      color: '#4F6EF7',
+    );
+    final repo = _FakeRepository(const [], [template], const []);
+    await tester
+        .pumpWidget(_wrap(TemplateFormScreen(templateId: template.id), repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.text('删除课程模板'), findsOneWidget);
+    expect(find.text('同时删除本月课程'), findsOneWidget);
+    await tester.tap(find.text('删除模板'));
+    await tester.pumpAndSettle();
+    expect(repo.deletedTemplateId, template.id);
+    expect(repo.deletedMonthLessons, isFalse);
+  });
+
+  testWidgets('删除课程模板弹窗勾选后同时删除本月课程', (tester) async {
+    final template = CourseTemplate.create(
+      name: '素描班',
+      weekdays: const [1],
+      startTime: '14:00',
+      endTime: '15:00',
+      color: '#4F6EF7',
+    );
+    final repo = _FakeRepository(const [], [template], const []);
+    await tester
+        .pumpWidget(_wrap(TemplateFormScreen(templateId: template.id), repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('同时删除本月课程'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除模板'));
+    await tester.pumpAndSettle();
+    expect(repo.deletedTemplateId, template.id);
+    expect(repo.deletedMonthLessons, isTrue);
+  });
+
   testWidgets('分组管理页支持新增、修改与删除分组', (tester) async {
     final group = AppGroup.create(name: '钢琴班');
     final repo = _FakeRepository(const [], const [], [group]);
@@ -134,7 +203,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.groups.map((g) => g.name), contains('进阶班'));
 
-    // 删除
+    // 删除：左滑露出删除按钮，点击后二次确认
+    await tester.drag(find.byType(SwipeDeleteRow).first, const Offset(-200, 0));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(AppIcons.delete).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除').last);

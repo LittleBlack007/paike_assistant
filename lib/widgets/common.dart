@@ -122,6 +122,145 @@ class AppButton extends StatelessWidget {
   }
 }
 
+/// iOS 导航栏/弹窗里的纯文字操作按钮：仅语义色文字，无填充与描边，
+/// 触控区 ≥ 44×44，避免实心红按钮在顶部栏里显得突兀。
+class AppTextAction extends StatelessWidget {
+  final String text;
+  final VoidCallback? onPressed;
+  final bool destructive;
+  final bool emphasized;
+
+  const AppTextAction({
+    super.key,
+    required this.text,
+    this.onPressed,
+    this.destructive = false,
+    this.emphasized = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = destructive
+        ? AppColors.red
+        : (emphasized ? AppColors.primary : AppColors.ink);
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      minimumSize: const Size(44, 44),
+      onPressed: onPressed,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: emphasized ? FontWeight.w600 : FontWeight.w400,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+/// 圆角图标破坏性按钮：轻语义红底色 + 垃圾桶图标 + 红色文字，
+/// 圆角 12、热区 ≥ 44pt，克制不突兀。
+class DestructivePillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const DestructivePillButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: AppColors.red.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(AppIcons.delete, size: 16, color: AppColors.red),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.red,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// iOS 风格的表单底部操作栏：删除在左占 1/3、保存在右占 2/3，
+/// 顺序与系统导航栏一致；单行紧凑排布。
+class FormActionBar extends StatelessWidget {
+  final String? deleteLabel;
+  final VoidCallback? onDelete;
+  final String saveLabel;
+  final VoidCallback? onSave;
+  final bool enabled;
+
+  const FormActionBar({
+    super.key,
+    this.deleteLabel,
+    this.onDelete,
+    required this.saveLabel,
+    required this.onSave,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 6, 14, 6),
+      decoration: const BoxDecoration(
+        color: AppColors.glassSurface,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: Row(
+        children: [
+          if (deleteLabel != null && onDelete != null) ...[
+            Expanded(
+              flex: 1,
+              child: DestructivePillButton(
+                label: deleteLabel!,
+                onPressed: enabled ? onDelete : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            flex: 2,
+            child: AppButton(
+              text: saveLabel,
+              height: 44,
+              block: true,
+              onPressed: enabled ? onSave : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;

@@ -20,7 +20,9 @@ class LessonDetailScreen extends ConsumerWidget {
         title: '课程详情',
         onBack: () => popOrGo(context, '/calendar'),
         actions: [
-          TextButton(
+          AppTextAction(
+            text: '删除',
+            destructive: true,
             onPressed: () async {
               final ok = await showConfirm(
                 context,
@@ -36,8 +38,6 @@ class LessonDetailScreen extends ConsumerWidget {
               showToast(context, '已删除整节课');
               popOrGo(context, '/calendar');
             },
-            child: const Text('删除',
-                style: TextStyle(fontSize: 13, color: AppColors.red)),
           ),
         ],
       ),

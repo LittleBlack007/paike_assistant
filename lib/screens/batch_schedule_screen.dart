@@ -378,12 +378,21 @@ class _BatchScheduleScreenState extends ConsumerState<BatchScheduleScreen> {
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(AppIcons.close,
-                                          size: 18, color: AppColors.red),
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () =>
-                                          setState(() => _removedIds.add(l.id)),
+                                    Container(
+                                      width: 26,
+                                      height: 26,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFF0F2F7),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: IconButton(
+                                        icon: const Icon(AppIcons.close,
+                                            size: 14, color: AppColors.sub),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () =>
+                                            setState(() => _removedIds.add(l.id)),
+                                      ),
                                     ),
                                   ],
                                 ),
